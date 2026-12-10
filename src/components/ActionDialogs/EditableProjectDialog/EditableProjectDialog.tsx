@@ -1,7 +1,11 @@
 import React, { useCallback, useContext } from "react";
 import { ActionDialog } from "../ActionDialog";
-import { EditTwoTone, PlusCircleTwoTone } from "@ant-design/icons";
-import { Form, Input, InputNumber, Select, Space } from "antd";
+import {
+  CloseOutlined,
+  EditTwoTone,
+  PlusCircleTwoTone,
+} from "@ant-design/icons";
+import { Button, Form, Input, InputNumber, Select, Space } from "antd";
 import { IProject } from "../../../interfaces/projects/IProject";
 import {
   clearCreateProjectState,
@@ -229,18 +233,27 @@ export const EditableProjectDialog = (props: IEditableProjectDialogProps) => {
                 wrapperCol={{ span: 18 }}
                 label="Плановый ФОТ"
               >
-                <InputNumber
-                  value={data.payroll_plan}
-                  onChange={(value) =>
-                    dispatch(
-                      editProjectAction.setPayrollPlan(value ?? null),
-                    )
-                  }
-                  min={0}
-                  precision={2}
-                  disabled={sent}
-                  style={{ width: "100%" }}
-                />
+                <Space.Compact style={{ width: "100%" }}>
+                  <InputNumber
+                    value={data.payroll_plan}
+                    onChange={(value) =>
+                      dispatch(editProjectAction.setPayrollPlan(value ?? null))
+                    }
+                    min={0}
+                    precision={2}
+                    disabled={sent}
+                    style={{ flex: 1, width: 0 }}
+                  />
+                  <Button
+                    aria-label="Очистить плановый ФОТ"
+                    title="Очистить плановый ФОТ"
+                    icon={<CloseOutlined />}
+                    disabled={sent || data.payroll_plan == null}
+                    onClick={() =>
+                      dispatch(editProjectAction.setPayrollPlan(null))
+                    }
+                  />
+                </Space.Compact>
               </Form.Item>
             )}
           </Form>
