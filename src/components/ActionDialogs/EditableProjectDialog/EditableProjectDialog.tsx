@@ -233,7 +233,7 @@ export const EditableProjectDialog = (props: IEditableProjectDialogProps) => {
                   value={data.payroll_plan}
                   onChange={(value) =>
                     dispatch(
-                      editProjectAction.setPayrollPlan(value ?? undefined),
+                      editProjectAction.setPayrollPlan(value ?? null),
                     )
                   }
                   min={0}
