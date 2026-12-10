@@ -13,6 +13,7 @@ interface ObjectsFiltersProps {
   statusOptions: Array<{ label: string; value: string }>;
   cityOptions: Array<{ label: string; value: string }>;
   managerOptions: Array<{ label: string; value: string }>;
+  projectLeaderOptions: Array<{ label: string; value: string }>;
 }
 
 export const Filters: React.FC<ObjectsFiltersProps> = ({
@@ -21,6 +22,7 @@ export const Filters: React.FC<ObjectsFiltersProps> = ({
   statusOptions,
   cityOptions,
   managerOptions,
+  projectLeaderOptions,
 }) => {
   const changeFilters = (patch: Partial<IObjectsFiltersState>) => {
     onFiltersChange({ ...filtersState, ...patch });
@@ -84,6 +86,20 @@ export const Filters: React.FC<ObjectsFiltersProps> = ({
             .includes(input.toLowerCase())
         }
         options={managerOptions}
+      />
+      <Select
+        mode="multiple"
+        allowClear
+        className="objects_filters_select"
+        placeholder="Прорабы"
+        value={filtersState.projectLeaderIds ?? []}
+        onChange={(value: string[]) =>
+          changeFilters({ projectLeaderIds: value })
+        }
+        showSearch
+        optionFilterProp="label"
+        maxTagCount={1}
+        options={projectLeaderOptions}
       />
       <Select
         className="objects_filters_sort"

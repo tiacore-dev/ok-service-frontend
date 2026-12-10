@@ -26,6 +26,9 @@ export const useCreateShiftReportDetailMutation = () => {
         queryKey: ["shiftReportDetails", variables.shift_report],
       });
       queryClient.invalidateQueries({
+        queryKey: ["shiftReport", variables.shift_report],
+      });
+      queryClient.invalidateQueries({
         queryKey: ["shiftReportMaterials", variables.shift_report],
       });
       queryClient.invalidateQueries({ queryKey: objectStatsKeys.collection() });
@@ -101,6 +104,9 @@ export const useDeleteShiftReportDetailMutation = () => {
     onSuccess: (_, variables) => {
       queryClient.invalidateQueries({
         queryKey: ["shiftReportDetails", variables.shiftReportId],
+      });
+      queryClient.invalidateQueries({
+        queryKey: ["shiftReport", variables.shiftReportId],
       });
       queryClient.invalidateQueries({
         queryKey: ["shiftReportMaterials", variables.shiftReportId],

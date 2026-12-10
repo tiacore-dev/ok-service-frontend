@@ -1,12 +1,28 @@
 import {
   IShiftReport,
   IShiftReportQueryParams,
+  IShiftReportWritePayload,
   ShiftReportApiResponse,
 } from "../interfaces/shiftReports/IShiftReport";
 import { apiClient } from "./base";
 
 interface CreateShiftReportResponse {
   shift_report_id: string;
+}
+
+export interface CreateShiftReportsBulkPayload {
+  user_ids: string[];
+  date: number;
+  project: string;
+  places: string[];
+  signed: boolean;
+  short_shift: boolean;
+  allowances: string[];
+}
+
+export interface CreateShiftReportsBulkResponse {
+  msg: string;
+  shift_report_ids: string[];
 }
 
 export interface ShiftReportCoordinates {
@@ -64,7 +80,7 @@ export const hardDeleteShiftReport = async (
 };
 
 export const createShiftReport = async (
-  createbleShiftReportData: Omit<IShiftReport, "shift_report_id" | "number">,
+  createbleShiftReportData: IShiftReportWritePayload,
 ): Promise<CreateShiftReportResponse> => {
   const { data } = await apiClient.post<CreateShiftReportResponse>(
     "/shift_reports/add",
@@ -74,9 +90,22 @@ export const createShiftReport = async (
   return data;
 };
 
+export const createShiftReportsBulk = async (
+  payload: CreateShiftReportsBulkPayload,
+  idempotencyKey: string,
+): Promise<CreateShiftReportsBulkResponse> => {
+  const { data } = await apiClient.post<CreateShiftReportsBulkResponse>(
+    "/shift_reports/add-bulk",
+    payload,
+    { headers: { "Idempotency-Key": idempotencyKey } },
+  );
+
+  return data;
+};
+
 export const editShiftReport = async (
   shift_report_id: string,
-  editableShiftReportData: Omit<IShiftReport, "shift_report_id" | "number">,
+  editableShiftReportData: IShiftReportWritePayload,
 ): Promise<{ shift_report_id: string }> => {
   const { data } = await apiClient.patch<{ shift_report_id: string }>(
     `/shift_reports/${shift_report_id}/edit`,

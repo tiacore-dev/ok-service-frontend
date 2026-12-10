@@ -6,6 +6,7 @@ export interface IObjectsFiltersState {
   statusId?: string;
   cityId?: string;
   managerId?: string;
+  projectLeaderIds?: string[];
   sortField: ObjectsSortField;
   sortOrder: "ascend" | "descend";
 }
@@ -16,6 +17,7 @@ export const defaultObjectsFiltersState: IObjectsFiltersState = {
   statusId: undefined,
   cityId: undefined,
   managerId: undefined,
+  projectLeaderIds: [],
   sortField: "name",
   sortOrder: "ascend",
 };

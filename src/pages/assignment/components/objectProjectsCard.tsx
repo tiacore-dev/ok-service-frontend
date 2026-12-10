@@ -1,13 +1,17 @@
 import React from "react";
-import { Card, List, Space, Button, Popover, Select } from "antd";
+import { Card, List, Space } from "antd";
 import Meta from "antd/es/card/Meta";
 import { IProjectStatsItem } from "../../../interfaces/objects/IObjectStat";
 import { StatusIcon } from "./statusIcon";
 import "./objectProjectsCard.less";
 import { CaretDownOutlined, CaretRightOutlined } from "@ant-design/icons";
+import { ProjectBulkAssignment } from "./ProjectBulkAssignment";
 
 type ObjectsMap = Record<string, { name: string }>;
-type ProjectsMap = Record<string, { name: string; project_leader: string }>;
+type ProjectsMap = Record<
+  string,
+  { name: string; project_leader: string; status?: string }
+>;
 type UsersMap = Record<string, { name: string; position?: string }>;
 type PositionsMap = Record<string, { name: string }>;
 
@@ -20,8 +24,9 @@ interface Props {
   positionsMap: PositionsMap;
   loading?: boolean;
   userOptions?: { value: string; label: string }[];
-  onAssignUser?: (projectId: string, userId: string) => void;
-  assigning?: boolean;
+  date: number;
+  usersLoading: boolean;
+  usersError: boolean;
 }
 
 export const ObjectProjectsCard: React.FC<Props> = ({
@@ -33,10 +38,10 @@ export const ObjectProjectsCard: React.FC<Props> = ({
   positionsMap,
   loading,
   userOptions = [],
-  onAssignUser,
-  assigning = false,
+  date,
+  usersLoading,
+  usersError,
 }) => {
-  const [openProject, setOpenProject] = React.useState<string | null>(null);
   const [isExpanded, setIsExpanded] = React.useState(true);
 
   const title = (
@@ -48,7 +53,7 @@ export const ObjectProjectsCard: React.FC<Props> = ({
         onClick={() =>
           setIsExpanded((prev) => {
             if (prev) {
-              setOpenProject(null);
+              return false;
             }
             return !prev;
           })
@@ -90,43 +95,16 @@ export const ObjectProjectsCard: React.FC<Props> = ({
                     align="center"
                     className="assignment-page__assignRow"
                   >
-                    <Popover
-                      trigger="click"
-                      open={openProject === el.project}
-                      onOpenChange={(o) => {
-                        if (assigning) {
-                          return;
-                        }
-                        setOpenProject(o ? el.project : null);
-                      }}
-                      content={
-                        <Select
-                          showSearch
-                          placeholder="Выбрать сотрудника"
-                          className="object-projects__assign-select"
-                          options={userOptions}
-                          loading={assigning}
-                          disabled={assigning}
-                          filterOption={(input, option) =>
-                            (option?.label as string)
-                              .toLowerCase()
-                              .includes(input.toLowerCase())
-                          }
-                          onChange={(userId) => {
-                            onAssignUser?.(el.project, userId as string);
-                            setOpenProject(null);
-                          }}
-                        />
+                    <ProjectBulkAssignment
+                      projectId={el.project}
+                      date={date}
+                      userOptions={userOptions}
+                      usersLoading={usersLoading}
+                      usersError={usersError}
+                      disabled={
+                        projectsMap[el.project]?.status !== "in_progress"
                       }
-                    >
-                      <Button
-                        type="default"
-                        loading={assigning}
-                        disabled={assigning}
-                      >
-                        Добавить сотрудника
-                      </Button>
-                    </Popover>
+                    />
                   </Space>
                   {el.users.map((user) => (
                     <Space

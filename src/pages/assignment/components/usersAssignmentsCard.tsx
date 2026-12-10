@@ -1,5 +1,5 @@
 import React from "react";
-import { Card, List, Space, Button, Popover, Select } from "antd";
+import { Card, List, Space } from "antd";
 import { StatusIcon } from "./statusIcon";
 import {
   ContactsOutlined,
@@ -24,9 +24,6 @@ interface Props {
   usersMap: UsersMap;
   positionsMap: PositionsMap;
   loading?: boolean;
-  assignOptions?: { value: string; label: string }[];
-  onAssign?: (userId: string, projectId: string) => void;
-  assigning?: boolean;
 }
 
 export const UsersAssignmentsCard: React.FC<Props> = ({
@@ -36,11 +33,7 @@ export const UsersAssignmentsCard: React.FC<Props> = ({
   usersMap,
   positionsMap,
   loading,
-  assignOptions = [],
-  onAssign,
-  assigning = false,
 }) => {
-  const [openUser, setOpenUser] = React.useState<string | null>(null);
   return (
     <Card size="small">
       <List
@@ -107,43 +100,6 @@ export const UsersAssignmentsCard: React.FC<Props> = ({
                     <span className="assignment-page__unassigned">
                       Не назначен
                     </span>
-                    <Popover
-                      trigger="click"
-                      open={openUser === item.userId}
-                      onOpenChange={(o) => {
-                        if (assigning) {
-                          return;
-                        }
-                        setOpenUser(o ? item.userId : null);
-                      }}
-                      content={
-                        <Select
-                          showSearch
-                          placeholder="Выбрать объект и спецификацию"
-                          className="users-assignments__assign-select"
-                          options={assignOptions}
-                          loading={assigning}
-                          disabled={assigning}
-                          filterOption={(input, option) =>
-                            (option?.label as string)
-                              .toLowerCase()
-                              .includes(input.toLowerCase())
-                          }
-                          onChange={(projectId) => {
-                            onAssign?.(item.userId, projectId as string);
-                            setOpenUser(null);
-                          }}
-                        />
-                      }
-                    >
-                      <Button
-                        type="default"
-                        loading={assigning}
-                        disabled={assigning}
-                      >
-                        Назначить
-                      </Button>
-                    </Popover>
                   </Space>
                 )}
               </Space>

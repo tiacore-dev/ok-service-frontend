@@ -4,7 +4,11 @@ import { IMaterial } from "../../../interfaces/materials/IMaterial";
 export interface IEditableMaterialState
   extends Omit<
     IMaterial,
-    "material_id" | "created_at" | "created_by" | "measurement_unit"
+    | "material_id"
+    | "created_at"
+    | "created_by"
+    | "measurement_unit"
+    | "category_path"
   > {
   sent: boolean;
   measurement_unit: string;
@@ -15,6 +19,7 @@ const initialState: IEditableMaterialState = {
   name: "",
   measurement_unit: "",
   deleted: false,
+  category_id: null,
 };
 
 const setMaterialData = (
@@ -24,6 +29,7 @@ const setMaterialData = (
   state.name = materialData.name;
   state.measurement_unit = materialData.measurement_unit;
   state.deleted = materialData.deleted;
+  state.category_id = materialData.category_id ?? null;
   state.sent = false;
 };
 
@@ -47,6 +53,13 @@ const editableMaterialSlice = createSlice({
       action: { payload: string },
     ) => {
       state.measurement_unit = action.payload;
+    },
+
+    setCategory: (
+      state: IEditableMaterialState,
+      action: { payload: string | null },
+    ) => {
+      state.category_id = action.payload;
     },
 
     toggleDelete: (state: IEditableMaterialState) => {

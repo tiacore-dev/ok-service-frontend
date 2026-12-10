@@ -5,6 +5,9 @@ import { getApiErrorMessage } from "../utils/getApiErrorMessage";
 import {
   fetchAdminNotifications,
   fetchAdminSubscriptions,
+  fetchAdminMailings,
+  fetchAdminMailing,
+  fetchAdminMailingRecipients,
   fetchNotificationSubscriptions,
   fetchNotifications,
   fetchUnreadNotificationsCount,
@@ -16,6 +19,7 @@ import {
 import type {
   IAdminNotificationsVariables,
   IAdminSubscriptionsVariables,
+  IAdminMailingsVariables,
   IBulkNotificationVariables,
   IRegisterNotificationSubscriptionVariables,
 } from "../interfaces/notifications/INotification";
@@ -74,6 +78,33 @@ export const useAdminSubscriptionsQuery = (
     ),
     queryFn: () => fetchAdminSubscriptions(params),
     enabled: enabled && Boolean(params.userId),
+  });
+
+export const useAdminMailingsQuery = (params: IAdminMailingsVariables) =>
+  useQuery({
+    queryKey: notificationsKeys.detail(
+      `admin-mailings:${JSON.stringify(params)}`,
+    ),
+    queryFn: () => fetchAdminMailings(params),
+  });
+
+export const useAdminMailingQuery = (mailingId: string) =>
+  useQuery({
+    queryKey: notificationsKeys.detail(`admin-mailing:${mailingId}`),
+    queryFn: () => fetchAdminMailing(mailingId),
+    enabled: Boolean(mailingId),
+  });
+
+export const useAdminMailingRecipientsQuery = (
+  mailingId: string,
+  params?: { offset?: number; limit?: number },
+) =>
+  useQuery({
+    queryKey: notificationsKeys.detail(
+      `admin-mailing-recipients:${mailingId}:${params?.offset ?? 0}:${params?.limit ?? 50}`,
+    ),
+    queryFn: () => fetchAdminMailingRecipients(mailingId, params),
+    enabled: Boolean(mailingId),
   });
 
 export const useMarkNotificationViewedMutation = () => {

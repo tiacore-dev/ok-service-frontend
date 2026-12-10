@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
+  createShiftReportsBulk,
   createShiftReport,
   editShiftReport,
   finishShiftReport,
@@ -9,15 +10,16 @@ import {
   softDeleteShiftReport,
   startShiftReport,
 } from "../../../api/shift-reports.api";
+import type {
+  CreateShiftReportsBulkPayload,
+  CreateShiftReportsBulkResponse,
+} from "../../../api/shift-reports.api";
 import type { ShiftReportCoordinates } from "../../../api/shift-reports.api";
-import type { IShiftReport } from "../../../interfaces/shiftReports/IShiftReport";
+import type { IShiftReportWritePayload } from "../../../interfaces/shiftReports/IShiftReport";
 import { useNavigate } from "react-router-dom";
 import { notification } from "antd";
 
-export type EditableShiftReport = Omit<
-  IShiftReport,
-  "shift_report_id" | "number"
->;
+export type EditableShiftReport = IShiftReportWritePayload;
 
 export const useCreateShiftReportMutation = () => {
   const queryClient = useQueryClient();
@@ -46,6 +48,23 @@ export const useCreateShiftReportMutation = () => {
       });
       console.error("Failed to create shift report:", error.message);
     },
+  });
+};
+
+export const useCreateShiftReportsBulkMutation = () => {
+  const queryClient = useQueryClient();
+
+  return useMutation<
+    CreateShiftReportsBulkResponse,
+    Error,
+    { payload: CreateShiftReportsBulkPayload; idempotencyKey: string }
+  >({
+    mutationFn: ({ payload, idempotencyKey }) =>
+      createShiftReportsBulk(payload, idempotencyKey),
+    onSuccess: () =>
+      queryClient.invalidateQueries({
+        queryKey: ["shiftReports"],
+      }),
   });
 };
 

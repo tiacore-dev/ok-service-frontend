@@ -1,0 +1,130 @@
+.employee-allowances {
+  margin-top: 16px;
+
+  &__list {
+    display: flex;
+    flex-direction: column;
+  }
+
+  &__row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    min-height: 56px;
+    padding: 8px 0;
+    border-bottom: 1px solid #f0f0f0;
+
+    &:last-child {
+      border-bottom: 0;
+    }
+  }
+
+  &__period-info {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+  }
+
+  &__period-heading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+
+  &__actions {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    flex-shrink: 0;
+  }
+
+  &__mobile-actions {
+    display: none;
+  }
+
+  &__desktop-action {
+    display: inline-flex;
+  }
+
+  &__state {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    min-height: 80px;
+  }
+
+  &__catalog-error {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px;
+    margin-top: 8px;
+  }
+
+  &__date-fields {
+    display: flex;
+    width: 100%;
+    flex-direction: row;
+    gap: 16px;
+
+    .ant-form-item {
+      flex: 1;
+    }
+  }
+
+  &__date-picker {
+    width: 100%;
+  }
+}
+
+@media (max-width: 576px) {
+  .employee-allowances {
+    margin-top: 8px;
+
+    .ant-card-head {
+      padding-inline: 12px;
+    }
+
+    .ant-card-body {
+      padding: 12px;
+    }
+
+    .ant-card-extra {
+      padding-block: 8px;
+    }
+
+    &__row {
+      align-items: flex-start;
+      gap: 4px;
+      padding: 10px 0;
+    }
+
+    &__period-heading {
+      gap: 4px 8px;
+    }
+
+    &__desktop-action {
+      display: none !important;
+    }
+
+    &__mobile-actions {
+      display: inline-flex;
+      flex-shrink: 0;
+      margin-top: -4px;
+    }
+
+    &__date-fields {
+      flex-direction: column;
+      gap: 0;
+    }
+
+    .ant-card-head-title {
+      white-space: normal;
+    }
+  }
+}

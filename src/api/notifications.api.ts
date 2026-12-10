@@ -5,7 +5,53 @@ import type {
   INotificationSubscriptionListResponse,
   IRegisterNotificationSubscriptionVariables,
   INotificationSubscription,
+  IAdminMailingsResponse,
+  IAdminMailingsVariables,
+  IAdminMailing,
+  IAdminMailingRecipientsResponse,
 } from "../interfaces/notifications/INotification";
+
+export const fetchAdminMailings = async ({
+  offset = 0,
+  limit = 20,
+  search,
+  recipient_id,
+  date_from,
+  date_to,
+}: IAdminMailingsVariables) => {
+  const { data } = await apiClient.get<IAdminMailingsResponse>(
+    "/notifications/admin/mailings",
+    {
+      params: {
+        offset,
+        limit,
+        ...(search ? { search } : {}),
+        ...(recipient_id ? { recipient_id } : {}),
+        ...(date_from !== undefined ? { date_from } : {}),
+        ...(date_to !== undefined ? { date_to } : {}),
+      },
+    },
+  );
+  return data;
+};
+
+export const fetchAdminMailing = async (mailingId: string) => {
+  const { data } = await apiClient.get<IAdminMailing>(
+    `/notifications/admin/mailings/${mailingId}`,
+  );
+  return data;
+};
+
+export const fetchAdminMailingRecipients = async (
+  mailingId: string,
+  { offset = 0, limit = 50 }: { offset?: number; limit?: number } = {},
+) => {
+  const { data } = await apiClient.get<IAdminMailingRecipientsResponse>(
+    `/notifications/admin/mailings/${mailingId}/recipients`,
+    { params: { offset, limit } },
+  );
+  return data;
+};
 
 export const fetchNotifications = async ({
   offset = 0,

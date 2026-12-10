@@ -1,4 +1,5 @@
 import { IMeasurementUnit } from "../measurementUnits/IMeasurementUnit";
+import type { IMaterialCategoryPathItem } from "../materialCategories/IMaterialCategory";
 
 export interface IMaterial {
   material_id?: string;
@@ -7,4 +8,6 @@ export interface IMaterial {
   created_at?: number;
   created_by?: string;
   deleted?: boolean;
+  category_id?: string | null;
+  category_path?: IMaterialCategoryPathItem[];
 }

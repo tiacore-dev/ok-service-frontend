@@ -5,9 +5,14 @@ import type { IMaterialsList } from "../interfaces/materials/IMaterialsList";
 export interface EditableMaterialPayload
   extends Omit<
     IMaterial,
-    "material_id" | "created_at" | "created_by" | "measurement_unit"
+    | "material_id"
+    | "created_at"
+    | "created_by"
+    | "measurement_unit"
+    | "category_path"
   > {
   measurement_unit: string;
+  category_id?: string | null;
 }
 
 export const fetchMaterials = async (): Promise<IMaterialsList[]> => {

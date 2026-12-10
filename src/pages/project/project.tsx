@@ -51,6 +51,7 @@ import { defaultProjectWorksFiltersState } from "../../interfaces/projectWorks/I
 import { saveProjectWorksFiltersState } from "../../store/modules/settings/projectWorks";
 import { ProjectPlaces } from "./ProjectPlaces";
 import { ProjectAcceptances } from "./ProjectAcceptances";
+import { ProjectAllowances } from "./ProjectAllowances";
 import type { IState } from "../../store/modules";
 import { ObjectStatusId } from "../../interfaces/objectStatuses/IObjectStatus";
 import { useAcceptancesQuery } from "../../queries/acceptances";
@@ -657,6 +658,7 @@ export const Project = () => {
               canDelete={isAdmin}
             />
           )}
+          {isAdmin && <ProjectAllowances projectId={projectData.project_id} />}
           {(isAdmin ||
             currentRole === RoleId.MANAGER ||
             (currentRole === RoleId.PROJECT_LEADER &&

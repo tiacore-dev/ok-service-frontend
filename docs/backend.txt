@@ -164,6 +164,18 @@
           }
         },
         "operationId": "post_acceptance_comment_attachment_collection",
+        "parameters": [
+          {
+            "name": "files",
+            "in": "formData",
+            "type": "file",
+            "required": true,
+            "description": "One or more files; repeat the files field for multiple attachments"
+          }
+        ],
+        "consumes": [
+          "multipart/form-data"
+        ],
         "tags": [
           "acceptance_comments"
         ]
@@ -525,6 +537,218 @@
         ],
         "tags": [
           "acceptances"
+        ]
+      }
+    },
+    "/allowances/add": {
+      "post": {
+        "responses": {
+          "200": {
+            "description": "Success",
+            "schema": {
+              "$ref": "#/definitions/AllowanceMessage"
+            }
+          }
+        },
+        "operationId": "post_allowance_add",
+        "parameters": [
+          {
+            "name": "payload",
+            "required": true,
+            "in": "body",
+            "schema": {
+              "$ref": "#/definitions/AllowanceCreate"
+            }
+          },
+          {
+            "name": "X-Fields",
+            "in": "header",
+            "type": "string",
+            "format": "mask",
+            "description": "An optional fields mask"
+          }
+        ],
+        "tags": [
+          "allowances"
+        ]
+      }
+    },
+    "/allowances/all": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Success",
+            "schema": {
+              "$ref": "#/definitions/AllowanceAllResponse"
+            }
+          }
+        },
+        "operationId": "get_allowance_all",
+        "parameters": [
+          {
+            "name": "offset",
+            "in": "query",
+            "type": "integer",
+            "default": 0
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "type": "integer",
+            "default": 1000
+          },
+          {
+            "name": "name",
+            "in": "query",
+            "type": "string",
+            "description": "Name contains (case-insensitive)"
+          },
+          {
+            "name": "type",
+            "in": "query",
+            "type": "string",
+            "enum": [
+              "percentage",
+              "fixed"
+            ]
+          },
+          {
+            "name": "is_active",
+            "in": "query",
+            "type": "boolean",
+            "description": "true: active, false: archived"
+          },
+          {
+            "name": "project_id",
+            "in": "query",
+            "type": "string",
+            "description": "Only allowances available for this project (specification)"
+          },
+          {
+            "name": "X-Fields",
+            "in": "header",
+            "type": "string",
+            "format": "mask",
+            "description": "An optional fields mask"
+          }
+        ],
+        "tags": [
+          "allowances"
+        ]
+      }
+    },
+    "/allowances/project/{project_id}/edit": {
+      "parameters": [
+        {
+          "name": "project_id",
+          "in": "path",
+          "required": true,
+          "type": "string"
+        }
+      ],
+      "patch": {
+        "responses": {
+          "200": {
+            "description": "Success",
+            "schema": {
+              "$ref": "#/definitions/ProjectAllowancesResponse"
+            }
+          }
+        },
+        "operationId": "patch_project_allowances_edit",
+        "parameters": [
+          {
+            "name": "payload",
+            "required": true,
+            "in": "body",
+            "schema": {
+              "$ref": "#/definitions/ProjectAllowances"
+            }
+          },
+          {
+            "name": "X-Fields",
+            "in": "header",
+            "type": "string",
+            "format": "mask",
+            "description": "An optional fields mask"
+          }
+        ],
+        "tags": [
+          "allowances"
+        ]
+      }
+    },
+    "/allowances/{allowance_id}/edit": {
+      "parameters": [
+        {
+          "name": "allowance_id",
+          "in": "path",
+          "required": true,
+          "type": "string"
+        }
+      ],
+      "patch": {
+        "responses": {
+          "200": {
+            "description": "Success",
+            "schema": {
+              "$ref": "#/definitions/AllowanceMessage"
+            }
+          }
+        },
+        "operationId": "patch_allowance_edit",
+        "parameters": [
+          {
+            "name": "payload",
+            "required": true,
+            "in": "body",
+            "schema": {
+              "$ref": "#/definitions/AllowanceEdit"
+            }
+          },
+          {
+            "name": "X-Fields",
+            "in": "header",
+            "type": "string",
+            "format": "mask",
+            "description": "An optional fields mask"
+          }
+        ],
+        "tags": [
+          "allowances"
+        ]
+      }
+    },
+    "/allowances/{allowance_id}/view": {
+      "parameters": [
+        {
+          "name": "allowance_id",
+          "in": "path",
+          "required": true,
+          "type": "string"
+        }
+      ],
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Success",
+            "schema": {
+              "$ref": "#/definitions/AllowanceResponse"
+            }
+          }
+        },
+        "operationId": "get_allowance_view",
+        "parameters": [
+          {
+            "name": "X-Fields",
+            "in": "header",
+            "type": "string",
+            "format": "mask",
+            "description": "An optional fields mask"
+          }
+        ],
+        "tags": [
+          "allowances"
         ]
       }
     },
@@ -1323,6 +1547,212 @@
         ]
       }
     },
+    "/employee_allowances/add": {
+      "post": {
+        "responses": {
+          "200": {
+            "description": "Success",
+            "schema": {
+              "$ref": "#/definitions/EmployeeAllowanceResponse"
+            }
+          }
+        },
+        "operationId": "post_employee_allowance_add",
+        "parameters": [
+          {
+            "name": "payload",
+            "required": true,
+            "in": "body",
+            "schema": {
+              "$ref": "#/definitions/EmployeeAllowanceCreate"
+            }
+          },
+          {
+            "name": "X-Fields",
+            "in": "header",
+            "type": "string",
+            "format": "mask",
+            "description": "An optional fields mask"
+          }
+        ],
+        "tags": [
+          "employee_allowances"
+        ]
+      }
+    },
+    "/employee_allowances/all": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Success",
+            "schema": {
+              "$ref": "#/definitions/EmployeeAllowanceAllResponse"
+            }
+          }
+        },
+        "operationId": "get_employee_allowance_all",
+        "parameters": [
+          {
+            "name": "offset",
+            "in": "query",
+            "type": "integer",
+            "default": 0
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "type": "integer",
+            "default": 1000
+          },
+          {
+            "name": "user",
+            "in": "query",
+            "type": "string",
+            "description": "Employee id"
+          },
+          {
+            "name": "allowance_id",
+            "in": "query",
+            "type": "string"
+          },
+          {
+            "name": "cancelled",
+            "in": "query",
+            "type": "boolean",
+            "description": "true: cancelled, false: in force"
+          },
+          {
+            "name": "date_from",
+            "in": "query",
+            "type": "integer",
+            "description": "Epoch ms: periods ending on or after it (overlap, as in /leaves/all)"
+          },
+          {
+            "name": "date_to",
+            "in": "query",
+            "type": "integer",
+            "description": "Epoch ms: periods starting on or before it"
+          },
+          {
+            "name": "X-Fields",
+            "in": "header",
+            "type": "string",
+            "format": "mask",
+            "description": "An optional fields mask"
+          }
+        ],
+        "tags": [
+          "employee_allowances"
+        ]
+      }
+    },
+    "/employee_allowances/{employee_allowance_id}/cancel": {
+      "parameters": [
+        {
+          "name": "employee_allowance_id",
+          "in": "path",
+          "required": true,
+          "type": "string"
+        }
+      ],
+      "patch": {
+        "responses": {
+          "200": {
+            "description": "Success",
+            "schema": {
+              "$ref": "#/definitions/EmployeeAllowanceResponse"
+            }
+          }
+        },
+        "operationId": "patch_employee_allowance_cancel",
+        "parameters": [
+          {
+            "name": "X-Fields",
+            "in": "header",
+            "type": "string",
+            "format": "mask",
+            "description": "An optional fields mask"
+          }
+        ],
+        "tags": [
+          "employee_allowances"
+        ]
+      }
+    },
+    "/employee_allowances/{employee_allowance_id}/edit": {
+      "parameters": [
+        {
+          "name": "employee_allowance_id",
+          "in": "path",
+          "required": true,
+          "type": "string"
+        }
+      ],
+      "patch": {
+        "responses": {
+          "200": {
+            "description": "Success",
+            "schema": {
+              "$ref": "#/definitions/EmployeeAllowanceResponse"
+            }
+          }
+        },
+        "operationId": "patch_employee_allowance_edit",
+        "parameters": [
+          {
+            "name": "payload",
+            "required": true,
+            "in": "body",
+            "schema": {
+              "$ref": "#/definitions/EmployeeAllowanceEdit"
+            }
+          },
+          {
+            "name": "X-Fields",
+            "in": "header",
+            "type": "string",
+            "format": "mask",
+            "description": "An optional fields mask"
+          }
+        ],
+        "tags": [
+          "employee_allowances"
+        ]
+      }
+    },
+    "/employee_allowances/{employee_allowance_id}/view": {
+      "parameters": [
+        {
+          "name": "employee_allowance_id",
+          "in": "path",
+          "required": true,
+          "type": "string"
+        }
+      ],
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Success",
+            "schema": {
+              "$ref": "#/definitions/EmployeeAllowanceResponse"
+            }
+          }
+        },
+        "operationId": "get_employee_allowance_view",
+        "parameters": [
+          {
+            "name": "X-Fields",
+            "in": "header",
+            "type": "string",
+            "format": "mask",
+            "description": "An optional fields mask"
+          }
+        ],
+        "tags": [
+          "employee_allowances"
+        ]
+      }
+    },
     "/leaves/add": {
       "post": {
         "responses": {
@@ -1612,6 +2042,246 @@
         ]
       }
     },
+    "/material_categories/add": {
+      "post": {
+        "responses": {
+          "200": {
+            "description": "Success",
+            "schema": {
+              "$ref": "#/definitions/MaterialCategoryMessage"
+            }
+          }
+        },
+        "operationId": "post_material_category_add",
+        "parameters": [
+          {
+            "name": "payload",
+            "required": true,
+            "in": "body",
+            "schema": {
+              "$ref": "#/definitions/MaterialCategoryCreate"
+            }
+          },
+          {
+            "name": "X-Fields",
+            "in": "header",
+            "type": "string",
+            "format": "mask",
+            "description": "An optional fields mask"
+          }
+        ],
+        "tags": [
+          "material_categories"
+        ]
+      }
+    },
+    "/material_categories/all": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Success",
+            "schema": {
+              "$ref": "#/definitions/MaterialCategoryAllResponse"
+            }
+          }
+        },
+        "operationId": "get_material_category_all",
+        "parameters": [
+          {
+            "name": "offset",
+            "in": "query",
+            "type": "integer",
+            "description": "Offset for pagination",
+            "default": 0
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "type": "integer",
+            "description": "Limit for pagination",
+            "default": 1000
+          },
+          {
+            "name": "sort_by",
+            "in": "query",
+            "type": "string",
+            "description": "Field for sorting"
+          },
+          {
+            "name": "sort_order",
+            "in": "query",
+            "type": "string",
+            "description": "Sorting order",
+            "enum": [
+              "asc",
+              "desc"
+            ]
+          },
+          {
+            "name": "name",
+            "in": "query",
+            "type": "string",
+            "description": "Filter by name (substring)"
+          },
+          {
+            "name": "deleted",
+            "in": "query",
+            "type": "string",
+            "description": "Filter by deleted status"
+          },
+          {
+            "name": "X-Fields",
+            "in": "header",
+            "type": "string",
+            "format": "mask",
+            "description": "An optional fields mask"
+          }
+        ],
+        "tags": [
+          "material_categories"
+        ]
+      }
+    },
+    "/material_categories/{material_category_id}/delete/hard": {
+      "parameters": [
+        {
+          "name": "material_category_id",
+          "in": "path",
+          "required": true,
+          "type": "string"
+        }
+      ],
+      "delete": {
+        "responses": {
+          "200": {
+            "description": "Success",
+            "schema": {
+              "$ref": "#/definitions/MaterialCategoryMessage"
+            }
+          }
+        },
+        "operationId": "delete_material_category_delete_hard",
+        "parameters": [
+          {
+            "name": "X-Fields",
+            "in": "header",
+            "type": "string",
+            "format": "mask",
+            "description": "An optional fields mask"
+          }
+        ],
+        "tags": [
+          "material_categories"
+        ]
+      }
+    },
+    "/material_categories/{material_category_id}/delete/soft": {
+      "parameters": [
+        {
+          "name": "material_category_id",
+          "in": "path",
+          "required": true,
+          "type": "string"
+        }
+      ],
+      "patch": {
+        "responses": {
+          "200": {
+            "description": "Success",
+            "schema": {
+              "$ref": "#/definitions/MaterialCategoryMessage"
+            }
+          }
+        },
+        "operationId": "patch_material_category_delete_soft",
+        "parameters": [
+          {
+            "name": "X-Fields",
+            "in": "header",
+            "type": "string",
+            "format": "mask",
+            "description": "An optional fields mask"
+          }
+        ],
+        "tags": [
+          "material_categories"
+        ]
+      }
+    },
+    "/material_categories/{material_category_id}/edit": {
+      "parameters": [
+        {
+          "name": "material_category_id",
+          "in": "path",
+          "required": true,
+          "type": "string"
+        }
+      ],
+      "patch": {
+        "responses": {
+          "200": {
+            "description": "Success",
+            "schema": {
+              "$ref": "#/definitions/MaterialCategoryMessage"
+            }
+          }
+        },
+        "operationId": "patch_material_category_edit",
+        "parameters": [
+          {
+            "name": "payload",
+            "required": true,
+            "in": "body",
+            "schema": {
+              "$ref": "#/definitions/MaterialCategoryEdit"
+            }
+          },
+          {
+            "name": "X-Fields",
+            "in": "header",
+            "type": "string",
+            "format": "mask",
+            "description": "An optional fields mask"
+          }
+        ],
+        "tags": [
+          "material_categories"
+        ]
+      }
+    },
+    "/material_categories/{material_category_id}/view": {
+      "parameters": [
+        {
+          "name": "material_category_id",
+          "in": "path",
+          "required": true,
+          "type": "string"
+        }
+      ],
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Success",
+            "schema": {
+              "$ref": "#/definitions/MaterialCategoryResponse"
+            }
+          }
+        },
+        "operationId": "get_material_category_view",
+        "parameters": [
+          {
+            "name": "X-Fields",
+            "in": "header",
+            "type": "string",
+            "format": "mask",
+            "description": "An optional fields mask"
+          }
+        ],
+        "tags": [
+          "material_categories"
+        ]
+      }
+    },
     "/materials/add": {
       "post": {
         "responses": {
@@ -1682,6 +2352,12 @@
             "in": "query",
             "type": "string",
             "description": "Filter by measurement unit"
+          },
+          {
+            "name": "category_id",
+            "in": "query",
+            "type": "string",
+            "description": "Filter by directly assigned material category"
           },
           {
             "name": "deleted",
@@ -2066,6 +2742,126 @@
         ]
       }
     },
+    "/notifications/admin/mailings": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Success",
+            "schema": {
+              "$ref": "#/definitions/NotificationMailingList"
+            }
+          }
+        },
+        "operationId": "get_admin_mailings",
+        "parameters": [
+          {
+            "type": "integer",
+            "default": 0,
+            "description": "Non-negative offset",
+            "name": "offset",
+            "in": "query"
+          },
+          {
+            "type": "integer",
+            "default": 50,
+            "description": "1 to 100",
+            "name": "limit",
+            "in": "query"
+          },
+          {
+            "description": "Case-insensitive substring of title or text (blank is ignored)",
+            "name": "search",
+            "type": "string",
+            "in": "query"
+          },
+          {
+            "description": "Only mailings sent to this user UUID; counters stay global",
+            "name": "recipient_id",
+            "type": "string",
+            "in": "query"
+          },
+          {
+            "description": "Inclusive lower bound of created_at, Unix epoch ms",
+            "name": "date_from",
+            "type": "string",
+            "in": "query"
+          },
+          {
+            "description": "Inclusive upper bound of created_at, Unix epoch ms",
+            "name": "date_to",
+            "type": "string",
+            "in": "query"
+          }
+        ],
+        "tags": [
+          "notifications"
+        ]
+      }
+    },
+    "/notifications/admin/mailings/{mailing_id}": {
+      "parameters": [
+        {
+          "name": "mailing_id",
+          "in": "path",
+          "required": true,
+          "type": "string"
+        }
+      ],
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Success",
+            "schema": {
+              "$ref": "#/definitions/NotificationMailing"
+            }
+          }
+        },
+        "operationId": "get_admin_mailing",
+        "tags": [
+          "notifications"
+        ]
+      }
+    },
+    "/notifications/admin/mailings/{mailing_id}/recipients": {
+      "parameters": [
+        {
+          "name": "mailing_id",
+          "in": "path",
+          "required": true,
+          "type": "string"
+        }
+      ],
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Success",
+            "schema": {
+              "$ref": "#/definitions/NotificationMailingRecipientList"
+            }
+          }
+        },
+        "operationId": "get_admin_mailing_recipients",
+        "parameters": [
+          {
+            "type": "integer",
+            "default": 0,
+            "description": "Non-negative offset",
+            "name": "offset",
+            "in": "query"
+          },
+          {
+            "type": "integer",
+            "default": 50,
+            "description": "1 to 100",
+            "name": "limit",
+            "in": "query"
+          }
+        ],
+        "tags": [
+          "notifications"
+        ]
+      }
+    },
     "/notifications/admin/users/{user_id}": {
       "parameters": [
         {
@@ -2409,6 +3205,16 @@
             "in": "query",
             "type": "integer",
             "description": "Filter by Unix epoch milliseconds"
+          },
+          {
+            "name": "project_leader_ids",
+            "in": "query",
+            "type": "array",
+            "description": "Filter by project leader IDs (OR): object has a non-deleted project led by any of them",
+            "items": {
+              "type": "string"
+            },
+            "collectionFormat": "multi"
           },
           {
             "name": "X-Fields",
@@ -4314,6 +5120,12 @@
             "type": "string",
             "description": "Include cached project-work statistics",
             "default": false
+          },
+          {
+            "name": "shift_report",
+            "in": "query",
+            "type": "string",
+            "description": "Shift report ID. When set, each item gets `available` and `unavailable_reason` for the performer of this shift"
           }
         ],
         "tags": [
@@ -5347,6 +6159,12 @@
             "schema": {
               "$ref": "#/definitions/ShiftReportDetailsMessage"
             }
+          },
+          "409": {
+            "description": "Work is unavailable for the shift performer category (price -1)",
+            "schema": {
+              "$ref": "#/definitions/WorkUnavailableForPerformerCategoryError"
+            }
           }
         },
         "operationId": "post_shift_report_details_add",
@@ -5379,6 +6197,12 @@
             "description": "Success",
             "schema": {
               "$ref": "#/definitions/ShiftReportDetailsManyMessage"
+            }
+          },
+          "409": {
+            "description": "Work is unavailable for the shift performer category (price -1)",
+            "schema": {
+              "$ref": "#/definitions/WorkUnavailableForPerformerCategoryError"
             }
           }
         },
@@ -5607,6 +6431,12 @@
             "description": "Success",
             "schema": {
               "$ref": "#/definitions/ShiftReportDetailsMessage"
+            }
+          },
+          "409": {
+            "description": "Work is unavailable for the shift performer category (price -1)",
+            "schema": {
+              "$ref": "#/definitions/WorkUnavailableForPerformerCategoryError"
             }
           }
         },
@@ -5887,6 +6717,18 @@
             "schema": {
               "$ref": "#/definitions/ShiftReportMessage"
             }
+          },
+          "422": {
+            "description": "Allowance is archived, unknown or not available for the shift project",
+            "schema": {
+              "$ref": "#/definitions/AllowanceUnavailableError"
+            }
+          },
+          "409": {
+            "description": "Work is unavailable for the shift performer category (price -1)",
+            "schema": {
+              "$ref": "#/definitions/WorkUnavailableForPerformerCategoryError"
+            }
           }
         },
         "operationId": "post_shift_report_add",
@@ -5898,6 +6740,13 @@
             "schema": {
               "$ref": "#/definitions/ShiftReportCreate"
             }
+          },
+          {
+            "in": "header",
+            "type": "string",
+            "required": false,
+            "description": "Optional, 1-128 of A-Z a-z 0-9 . _ : -. Reuse the same key when retrying one operation: the original ids are returned and nothing is created again. A different request with the same key gets 409.",
+            "name": "Idempotency-Key"
           },
           {
             "name": "X-Fields",
@@ -5920,6 +6769,18 @@
             "schema": {
               "$ref": "#/definitions/ShiftReportBulkMessage"
             }
+          },
+          "422": {
+            "description": "Allowance is archived, unknown or not available for the shift project",
+            "schema": {
+              "$ref": "#/definitions/AllowanceUnavailableError"
+            }
+          },
+          "409": {
+            "description": "Work is unavailable for the shift performer category (price -1)",
+            "schema": {
+              "$ref": "#/definitions/WorkUnavailableForPerformerCategoryError"
+            }
           }
         },
         "operationId": "post_shift_report_bulk_add",
@@ -5931,6 +6792,13 @@
             "schema": {
               "$ref": "#/definitions/ShiftReportBulkCreate"
             }
+          },
+          {
+            "in": "header",
+            "type": "string",
+            "required": false,
+            "description": "Optional, 1-128 of A-Z a-z 0-9 . _ : -. Reuse the same key when retrying one operation: the original ids are returned and nothing is created again. A different request with the same key gets 409.",
+            "name": "Idempotency-Key"
           }
         ],
         "tags": [
@@ -6207,6 +7075,18 @@
           }
         },
         "operationId": "post_shift_report_comment_attachment_collection",
+        "parameters": [
+          {
+            "name": "files",
+            "in": "formData",
+            "type": "file",
+            "required": true,
+            "description": "One or more files; repeat the files field for multiple attachments"
+          }
+        ],
+        "consumes": [
+          "multipart/form-data"
+        ],
         "tags": [
           "shift_report_comments"
         ]
@@ -6320,6 +7200,12 @@
             "description": "Success",
             "schema": {
               "$ref": "#/definitions/ShiftReportMessage"
+            }
+          },
+          "422": {
+            "description": "Allowance is archived, unknown or not available for the shift project",
+            "schema": {
+              "$ref": "#/definitions/AllowanceUnavailableError"
             }
           }
         },
@@ -6492,7 +7378,7 @@
           "200": {
             "description": "Success",
             "schema": {
-              "$ref": "#/definitions/AttachmentList"
+              "$ref": "#/definitions/ShiftReportAttachmentList"
             }
           }
         },
@@ -6525,7 +7411,7 @@
           "200": {
             "description": "Success",
             "schema": {
-              "$ref": "#/definitions/AttachmentList"
+              "$ref": "#/definitions/ShiftReportAttachmentList"
             }
           }
         },
@@ -6902,7 +7788,8 @@
               "shift_report",
               "shift_report_list",
               "payroll",
-              "object_report"
+              "object_report",
+              "work_progress"
             ]
           },
           {
@@ -6965,7 +7852,8 @@
               "shift_report",
               "shift_report_list",
               "payroll",
-              "object_report"
+              "object_report",
+              "work_progress"
             ]
           },
           {
@@ -7086,7 +7974,8 @@
               "shift_report",
               "shift_report_list",
               "payroll",
-              "object_report"
+              "object_report",
+              "work_progress"
             ]
           }
         ],
@@ -8758,6 +9647,12 @@
             "description": "Filter by deletion status"
           },
           {
+            "name": "shift_report",
+            "in": "query",
+            "type": "string",
+            "description": "Shift report ID. When set, each item gets `available` and `unavailable_reason` for the performer of this shift"
+          },
+          {
             "name": "sort_by",
             "in": "query",
             "type": "string",
@@ -9069,6 +9964,18 @@
       "description": "Materials management operations"
     },
     {
+      "name": "material_categories",
+      "description": "Material category management operations"
+    },
+    {
+      "name": "allowances",
+      "description": "Payroll allowance catalog (OK-161)"
+    },
+    {
+      "name": "employee_allowances",
+      "description": "Allowances assigned to employees for date periods (OK-162). admin, manager and project-leader: all operations; user: 403."
+    },
+    {
       "name": "measurement_units",
       "description": "Measurement unit reference operations"
     },
@@ -9253,6 +10160,126 @@
       },
       "type": "object"
     },
+    "NotificationMailingList": {
+      "required": [
+        "items",
+        "limit",
+        "offset"
+      ],
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/NotificationMailing"
+          }
+        },
+        "offset": {
+          "type": "integer"
+        },
+        "limit": {
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    },
+    "NotificationMailing": {
+      "required": [
+        "created_at",
+        "mailing_id",
+        "notification_type",
+        "read_count",
+        "text",
+        "title",
+        "total_count",
+        "unread_count"
+      ],
+      "properties": {
+        "mailing_id": {
+          "type": "string"
+        },
+        "notification_type": {
+          "type": "string",
+          "example": "admin.bulk"
+        },
+        "title": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        },
+        "created_at": {
+          "type": "integer",
+          "description": "Unix epoch milliseconds UTC"
+        },
+        "author_id": {
+          "type": "string",
+          "description": "null if the author was hard-deleted"
+        },
+        "author_name": {
+          "type": "string"
+        },
+        "total_count": {
+          "type": "integer",
+          "description": "All recipients of the mailing"
+        },
+        "read_count": {
+          "type": "integer"
+        },
+        "unread_count": {
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    },
+    "NotificationMailingRecipientList": {
+      "required": [
+        "items",
+        "limit",
+        "offset"
+      ],
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/NotificationMailingRecipient"
+          }
+        },
+        "offset": {
+          "type": "integer"
+        },
+        "limit": {
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    },
+    "NotificationMailingRecipient": {
+      "required": [
+        "notification_id",
+        "user_id",
+        "user_name",
+        "viewed"
+      ],
+      "properties": {
+        "notification_id": {
+          "type": "string"
+        },
+        "user_id": {
+          "type": "string"
+        },
+        "user_name": {
+          "type": "string"
+        },
+        "viewed": {
+          "type": "boolean"
+        },
+        "viewed_at": {
+          "type": "integer",
+          "description": "First view, Unix epoch milliseconds UTC"
+        }
+      },
+      "type": "object"
+    },
     "AttachmentList": {
       "required": [
         "msg"
@@ -9312,6 +10339,86 @@
       "properties": {
         "msg": {
           "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "ShiftReportAttachmentList": {
+      "required": [
+        "msg"
+      ],
+      "properties": {
+        "msg": {
+          "type": "string"
+        },
+        "attachments": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/ShiftReportAttachmentView"
+          }
+        }
+      },
+      "type": "object"
+    },
+    "ShiftReportAttachmentView": {
+      "required": [
+        "attachment_id",
+        "checksum",
+        "created_at",
+        "created_by",
+        "file_size",
+        "meta",
+        "name"
+      ],
+      "properties": {
+        "attachment_id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "file_size": {
+          "type": "integer"
+        },
+        "checksum": {
+          "type": "string"
+        },
+        "meta": {
+          "type": "object"
+        },
+        "created_at": {
+          "type": "integer",
+          "description": "Unix epoch milliseconds (UTC): upload time"
+        },
+        "created_by": {
+          "description": "Uploader",
+          "allOf": [
+            {
+              "$ref": "#/definitions/AttachmentUploader"
+            }
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "AttachmentUploader": {
+      "required": [
+        "id",
+        "login",
+        "name"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Uploader user_id"
+        },
+        "login": {
+          "type": "string",
+          "description": "Null if the user is unavailable"
+        },
+        "name": {
+          "type": "string",
+          "description": "Null if the user is unavailable"
         }
       },
       "type": "object"
@@ -9380,7 +10487,7 @@
         },
         "token": {
           "type": "string",
-          "description": "Generated token"
+          "description": "Generated plaintext token. Returned only once; only its hash is stored."
         }
       },
       "type": "object"
@@ -10077,6 +11184,26 @@
         },
         "accepted_summ": {
           "type": "number"
+        },
+        "shift_report_payroll_base_summ": {
+          "type": "number",
+          "description": "Base payroll: all work lines of the shifts, works outside the plan included (shift_report_details_summ counts planned works only)"
+        },
+        "shift_report_allowances_percentage_summ": {
+          "type": "number",
+          "description": "Percentage allowances, each from its shift's base payroll"
+        },
+        "shift_report_allowances_fixed_summ": {
+          "type": "number",
+          "description": "Fixed allowances, once per shift"
+        },
+        "shift_report_allowances_summ": {
+          "type": "number",
+          "description": "Percentage + fixed allowances"
+        },
+        "shift_report_payroll_summ": {
+          "type": "number",
+          "description": "Payroll = shift_report_payroll_base_summ + shift_report_allowances_summ"
         }
       },
       "type": "object"
@@ -11828,6 +12955,7 @@
       "required": [
         "material_stats",
         "msg",
+        "payroll",
         "stats"
       ],
       "properties": {
@@ -11848,6 +12976,14 @@
           "additionalProperties": {
             "$ref": "#/definitions/ProjectMaterialStats"
           }
+        },
+        "payroll": {
+          "description": "Shift-level payroll breakdown of signed, not deleted shifts",
+          "allOf": [
+            {
+              "$ref": "#/definitions/ProjectPayrollSummary"
+            }
+          ]
         }
       },
       "type": "object"
@@ -11920,6 +13056,31 @@
       },
       "type": "object"
     },
+    "ProjectPayrollSummary": {
+      "properties": {
+        "shift_report_payroll_base_summ": {
+          "type": "number",
+          "description": "Base payroll: all work lines of the shifts, works outside the plan included (shift_report_details_summ counts planned works only)"
+        },
+        "shift_report_allowances_percentage_summ": {
+          "type": "number",
+          "description": "Percentage allowances, each from its shift's base payroll"
+        },
+        "shift_report_allowances_fixed_summ": {
+          "type": "number",
+          "description": "Fixed allowances, once per shift"
+        },
+        "shift_report_allowances_summ": {
+          "type": "number",
+          "description": "Percentage + fixed allowances"
+        },
+        "shift_report_payroll_summ": {
+          "type": "number",
+          "description": "Payroll = shift_report_payroll_base_summ + shift_report_allowances_summ"
+        }
+      },
+      "type": "object"
+    },
     "ProjectLeaderStatsCollectionResponse": {
       "required": [
         "msg",
@@ -11969,9 +13130,13 @@
     },
     "ProjectLeaderFactStats": {
       "required": [
+        "shift_report_allowances_fixed_summ",
+        "shift_report_allowances_percentage_summ",
+        "shift_report_allowances_summ",
         "shift_report_details_quantity",
         "shift_report_details_summ",
-        "shift_report_details_summ_by_estimate"
+        "shift_report_details_summ_by_estimate",
+        "shift_report_payroll_summ"
       ],
       "properties": {
         "shift_report_details_quantity": {
@@ -11982,6 +13147,22 @@
         },
         "shift_report_details_summ_by_estimate": {
           "type": "number"
+        },
+        "shift_report_allowances_percentage_summ": {
+          "type": "number",
+          "description": "Shift-level percentage allowances"
+        },
+        "shift_report_allowances_fixed_summ": {
+          "type": "number",
+          "description": "Fixed allowances, once per shift"
+        },
+        "shift_report_allowances_summ": {
+          "type": "number",
+          "description": "Percentage + fixed allowances"
+        },
+        "shift_report_payroll_summ": {
+          "type": "number",
+          "description": "Payroll = shift_report_details_summ + shift_report_allowances_summ"
         }
       },
       "type": "object"
@@ -12202,6 +13383,27 @@
           "items": {
             "$ref": "#/definitions/ShiftReportDetail"
           }
+        },
+        "places": {
+          "type": "array",
+          "description": "Place UUIDs linked to the project and not deleted; the same set is assigned to every created shift. Duplicates are ignored, omitted or [] means no places.",
+          "items": {
+            "type": "string"
+          }
+        },
+        "allowances": {
+          "type": "array",
+          "description": "OK-161: active allowances available for the project; the same set is applied to every created shift. Duplicates are ignored. Cannot be combined with night_shift or extreme_conditions. OK-162: allowances assigned to each employee for the shift date are added automatically (once per allowance); omitted or [] does not disable them, use excluded_allowances.",
+          "items": {
+            "type": "string"
+          }
+        },
+        "excluded_allowances": {
+          "type": "array",
+          "description": "Automatic (employee period) allowances not to apply to the created shifts; the same set for every shift. Ids that would not be applied anyway are ignored. Must not overlap allowances (400). Omitted or [] keeps the automatic selection. Roles: admin, manager, project-leader.",
+          "items": {
+            "type": "string"
+          }
         }
       },
       "type": "object"
@@ -12243,6 +13445,59 @@
         "detail": {
           "type": "object",
           "description": "Additional details (e.g., validation errors)"
+        }
+      },
+      "type": "object"
+    },
+    "AllowanceUnavailableError": {
+      "required": [
+        "allowance_ids",
+        "code",
+        "msg"
+      ],
+      "properties": {
+        "msg": {
+          "type": "string"
+        },
+        "code": {
+          "type": "string",
+          "example": "ALLOWANCE_UNAVAILABLE"
+        },
+        "allowance_ids": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "type": "object"
+    },
+    "WorkUnavailableForPerformerCategoryError": {
+      "required": [
+        "code",
+        "msg",
+        "work_ids"
+      ],
+      "properties": {
+        "msg": {
+          "type": "string",
+          "description": "Human-readable reason",
+          "example": "Работа недоступна для категории исполнителя"
+        },
+        "code": {
+          "type": "string",
+          "description": "Machine-readable error code",
+          "example": "WORK_UNAVAILABLE_FOR_PERFORMER_CATEGORY",
+          "enum": [
+            "WORK_UNAVAILABLE_FOR_PERFORMER_CATEGORY"
+          ]
+        },
+        "work_ids": {
+          "type": "array",
+          "description": "Works unavailable for the shift performer category",
+          "items": {
+            "type": "string"
+          }
         }
       },
       "type": "object"
@@ -12301,6 +13556,27 @@
           "type": "array",
           "items": {
             "$ref": "#/definitions/ShiftReportDetail"
+          }
+        },
+        "places": {
+          "type": "array",
+          "description": "Place UUIDs linked to the project and not deleted; the same set is assigned to every created shift. Duplicates are ignored, omitted or [] means no places.",
+          "items": {
+            "type": "string"
+          }
+        },
+        "allowances": {
+          "type": "array",
+          "description": "OK-161: active allowances available for the project; the same set is applied to every created shift. Duplicates are ignored. Cannot be combined with night_shift or extreme_conditions. OK-162: allowances assigned to each employee for the shift date are added automatically (once per allowance); omitted or [] does not disable them, use excluded_allowances.",
+          "items": {
+            "type": "string"
+          }
+        },
+        "excluded_allowances": {
+          "type": "array",
+          "description": "Automatic (employee period) allowances not to apply to the created shifts; the same set for every shift. Ids that would not be applied anyway are ignored. Must not overlap allowances (400). Omitted or [] keeps the automatic selection. Roles: admin, manager, project-leader.",
+          "items": {
+            "type": "string"
           }
         },
         "user_ids": {
@@ -12489,11 +13765,34 @@
         },
         "shift_report_details_sum": {
           "type": "number",
-          "description": "Sum of shift_report_details"
+          "description": "Base payroll: sum of the work lines (summ). Catalog allowances are not inside it; legacy night_shift/extreme_conditions are."
         },
         "shift_report_details_summ_by_estimate": {
           "type": "number",
           "description": "Actual shift work sum calculated using the estimate price"
+        },
+        "allowances": {
+          "type": "array",
+          "description": "OK-161: allowance snapshots applied to the shift",
+          "items": {
+            "$ref": "#/definitions/ShiftReportAllowance"
+          }
+        },
+        "shift_report_allowances_percentage_sum": {
+          "type": "number",
+          "description": "Percentage allowances: each = round(base × value / 100, 0.01) from the same base shift_report_details_sum; 0 while the shift has no work lines."
+        },
+        "shift_report_allowances_fixed_sum": {
+          "type": "number",
+          "description": "Fixed allowances added once to the shift payroll (0 while the shift has no work lines)."
+        },
+        "shift_report_allowances_sum": {
+          "type": "number",
+          "description": "Percentage + fixed allowances of the shift."
+        },
+        "shift_report_payroll_sum": {
+          "type": "number",
+          "description": "Shift payroll = shift_report_details_sum + shift_report_allowances_sum. Same status rules as shift_report_details_sum."
         },
         "places": {
           "type": "array",
@@ -12506,7 +13805,7 @@
           "type": "array",
           "description": "Attachments linked to this shift report",
           "items": {
-            "$ref": "#/definitions/AttachmentView"
+            "$ref": "#/definitions/ShiftReportAttachmentView"
           }
         }
       },
@@ -12542,6 +13841,55 @@
         },
         "name": {
           "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "ShiftReportAllowance": {
+      "required": [
+        "allowance_id",
+        "amount",
+        "name",
+        "shift_report_allowance_id",
+        "type",
+        "value"
+      ],
+      "properties": {
+        "shift_report_allowance_id": {
+          "type": "string"
+        },
+        "allowance_id": {
+          "type": "string",
+          "description": "Catalog allowance"
+        },
+        "name": {
+          "type": "string",
+          "description": "Name when applied"
+        },
+        "type": {
+          "type": "string",
+          "example": "percentage",
+          "enum": [
+            "percentage",
+            "fixed"
+          ]
+        },
+        "value": {
+          "type": "number",
+          "description": "Rate (%) or fixed value when applied"
+        },
+        "amount": {
+          "type": "number",
+          "description": "Money of the allowance in the shift payroll: fixed value, or round(base × value / 100, 0.01) for percentage. Never null"
+        },
+        "source": {
+          "type": "string",
+          "description": "OK-162: automatic = taken from an employee allowance period when the shift was created; manual = selected by the client (all OK-161 snapshots)",
+          "example": "manual",
+          "enum": [
+            "manual",
+            "automatic"
+          ]
         }
       },
       "type": "object"
@@ -12598,6 +13946,13 @@
         },
         "comment": {
           "type": "string"
+        },
+        "allowances": {
+          "type": "array",
+          "description": "OK-161: omitted keeps the saved allowances; a list replaces the selection ([] removes all). Allowances kept from the saved selection keep their saved snapshot; added ones are validated and snapshotted from the catalog. New snapshots get their amount from the current base; work lines are not repriced (only legacy night_shift/extreme_conditions changes do).",
+          "items": {
+            "type": "string"
+          }
         }
       },
       "type": "object"
@@ -12769,11 +14124,34 @@
         },
         "shift_report_details_sum": {
           "type": "number",
-          "description": "Sum of shift_report_details"
+          "description": "Base payroll: sum of the work lines (summ). Catalog allowances are not inside it; legacy night_shift/extreme_conditions are."
         },
         "shift_report_details_summ_by_estimate": {
           "type": "number",
           "description": "Actual shift work sum calculated using the estimate price"
+        },
+        "allowances": {
+          "type": "array",
+          "description": "OK-161: allowance snapshots applied to the shift",
+          "items": {
+            "$ref": "#/definitions/ShiftReportAllowance"
+          }
+        },
+        "shift_report_allowances_percentage_sum": {
+          "type": "number",
+          "description": "Percentage allowances: each = round(base × value / 100, 0.01) from the same base shift_report_details_sum; 0 while the shift has no work lines."
+        },
+        "shift_report_allowances_fixed_sum": {
+          "type": "number",
+          "description": "Fixed allowances added once to the shift payroll (0 while the shift has no work lines)."
+        },
+        "shift_report_allowances_sum": {
+          "type": "number",
+          "description": "Percentage + fixed allowances of the shift."
+        },
+        "shift_report_payroll_sum": {
+          "type": "number",
+          "description": "Shift payroll = shift_report_details_sum + shift_report_allowances_sum. Same status rules as shift_report_details_sum."
         }
       },
       "type": "object"
@@ -13278,6 +14656,9 @@
         },
         "measurement_unit": {
           "type": "string"
+        },
+        "category_id": {
+          "type": "string"
         }
       },
       "type": "object"
@@ -13345,6 +14726,17 @@
         "deleted": {
           "type": "boolean",
           "description": "Deletion status"
+        },
+        "category_id": {
+          "type": "string",
+          "description": "ID of the material category; null if uncategorized"
+        },
+        "category_path": {
+          "type": "array",
+          "description": "Category hierarchy from root to the assigned category; [] if uncategorized",
+          "items": {
+            "$ref": "#/definitions/MaterialCategoryPathItem"
+          }
         }
       },
       "type": "object"
@@ -13372,12 +14764,32 @@
       },
       "type": "object"
     },
+    "MaterialCategoryPathItem": {
+      "required": [
+        "id",
+        "name"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "ID of the material category"
+        },
+        "name": {
+          "type": "string",
+          "description": "Name of the material category"
+        }
+      },
+      "type": "object"
+    },
     "MaterialEdit": {
       "properties": {
         "name": {
           "type": "string"
         },
         "measurement_unit": {
+          "type": "string"
+        },
+        "category_id": {
           "type": "string"
         },
         "deleted": {
@@ -13401,6 +14813,434 @@
           "items": {
             "$ref": "#/definitions/Material"
           }
+        }
+      },
+      "type": "object"
+    },
+    "MaterialCategoryCreate": {
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "parent_id": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "MaterialCategoryMessage": {
+      "properties": {
+        "msg": {
+          "type": "string",
+          "description": "Response message"
+        },
+        "material_category_id": {
+          "type": "string",
+          "description": "ID of the material category"
+        }
+      },
+      "type": "object"
+    },
+    "MaterialCategoryResponse": {
+      "required": [
+        "material_category"
+      ],
+      "properties": {
+        "msg": {
+          "type": "string",
+          "description": "Response message"
+        },
+        "material_category": {
+          "$ref": "#/definitions/MaterialCategory"
+        }
+      },
+      "type": "object"
+    },
+    "MaterialCategory": {
+      "required": [
+        "created_at",
+        "created_by",
+        "deleted",
+        "material_category_id",
+        "name"
+      ],
+      "properties": {
+        "material_category_id": {
+          "type": "string",
+          "description": "ID of the material category"
+        },
+        "name": {
+          "type": "string",
+          "description": "Name of the material category"
+        },
+        "created_at": {
+          "type": "integer",
+          "description": "Unix epoch milliseconds: creation time"
+        },
+        "created_by": {
+          "type": "string",
+          "description": "Creator of the material category"
+        },
+        "deleted": {
+          "type": "boolean",
+          "description": "Soft deletion status"
+        },
+        "parent_id": {
+          "type": "string",
+          "description": "ID of the parent material category; null for root categories"
+        }
+      },
+      "type": "object"
+    },
+    "MaterialCategoryEdit": {
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "parent_id": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "MaterialCategoryAllResponse": {
+      "properties": {
+        "msg": {
+          "type": "string",
+          "description": "Response message"
+        },
+        "material_categories": {
+          "type": "array",
+          "description": "List of material categories",
+          "items": {
+            "$ref": "#/definitions/MaterialCategory"
+          }
+        }
+      },
+      "type": "object"
+    },
+    "AllowanceCreate": {
+      "required": [
+        "name",
+        "type",
+        "value"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "example": "Ночная смена",
+          "maxLength": 255
+        },
+        "type": {
+          "type": "string",
+          "example": "percentage",
+          "enum": [
+            "percentage",
+            "fixed"
+          ]
+        },
+        "value": {
+          "type": "number",
+          "description": "percentage: percent of the base work payroll (25 = +25%); fixed: money added once per shift (max 2 decimals). Negative values allowed.",
+          "example": 25
+        },
+        "is_active": {
+          "type": "boolean",
+          "default": true
+        }
+      },
+      "type": "object"
+    },
+    "AllowanceMessage": {
+      "required": [
+        "msg"
+      ],
+      "properties": {
+        "msg": {
+          "type": "string"
+        },
+        "allowance_id": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "AllowanceResponse": {
+      "required": [
+        "allowance"
+      ],
+      "properties": {
+        "msg": {
+          "type": "string"
+        },
+        "allowance": {
+          "$ref": "#/definitions/Allowance"
+        }
+      },
+      "type": "object"
+    },
+    "Allowance": {
+      "required": [
+        "allowance_id",
+        "created_at",
+        "created_by",
+        "is_active",
+        "name",
+        "type",
+        "value"
+      ],
+      "properties": {
+        "allowance_id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "type": {
+          "type": "string",
+          "example": "percentage",
+          "enum": [
+            "percentage",
+            "fixed"
+          ]
+        },
+        "value": {
+          "type": "number"
+        },
+        "is_active": {
+          "type": "boolean"
+        },
+        "created_at": {
+          "type": "integer",
+          "description": "Unix epoch milliseconds"
+        },
+        "created_by": {
+          "type": "string"
+        },
+        "updated_at": {
+          "type": "integer",
+          "description": "Unix epoch milliseconds"
+        },
+        "updated_by": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "AllowanceEdit": {
+      "properties": {
+        "name": {
+          "type": "string",
+          "maxLength": 255
+        },
+        "type": {
+          "type": "string",
+          "example": "percentage",
+          "enum": [
+            "percentage",
+            "fixed"
+          ]
+        },
+        "value": {
+          "type": "number"
+        },
+        "is_active": {
+          "type": "boolean",
+          "description": "false archives: not selectable for new shifts, kept on old ones"
+        }
+      },
+      "type": "object"
+    },
+    "AllowanceAllResponse": {
+      "properties": {
+        "msg": {
+          "type": "string"
+        },
+        "allowances": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/Allowance"
+          }
+        }
+      },
+      "type": "object"
+    },
+    "ProjectAllowances": {
+      "required": [
+        "allowance_ids"
+      ],
+      "properties": {
+        "allowance_ids": {
+          "type": "array",
+          "description": "Full set of allowances available for new shifts of the project; [] clears it",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "type": "object"
+    },
+    "ProjectAllowancesResponse": {
+      "properties": {
+        "msg": {
+          "type": "string"
+        },
+        "project_id": {
+          "type": "string"
+        },
+        "allowance_ids": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "type": "object"
+    },
+    "EmployeeAllowanceCreate": {
+      "required": [
+        "allowance_id",
+        "end_date",
+        "start_date",
+        "user"
+      ],
+      "properties": {
+        "user": {
+          "type": "string",
+          "description": "Employee (not deleted)"
+        },
+        "allowance_id": {
+          "type": "string",
+          "description": "Active catalog allowance"
+        },
+        "start_date": {
+          "type": "integer",
+          "description": "Unix epoch ms; first business day (Asia/Novosibirsk), inclusive",
+          "example": 1796058000000
+        },
+        "end_date": {
+          "type": "integer",
+          "description": "Unix epoch ms; last business day (Asia/Novosibirsk), inclusive; \u003E= start_date",
+          "example": 1796403600000
+        }
+      },
+      "type": "object"
+    },
+    "EmployeeAllowanceResponse": {
+      "properties": {
+        "msg": {
+          "type": "string"
+        },
+        "employee_allowance": {
+          "description": "null on error",
+          "allOf": [
+            {
+              "$ref": "#/definitions/EmployeeAllowance"
+            }
+          ]
+        },
+        "error": {
+          "type": "object",
+          "description": "Validation errors by field (400 only)"
+        }
+      },
+      "type": "object"
+    },
+    "EmployeeAllowance": {
+      "required": [
+        "allowance",
+        "allowance_id",
+        "cancelled",
+        "created_at",
+        "created_by",
+        "employee_allowance_id",
+        "end_date",
+        "start_date",
+        "user",
+        "user_name"
+      ],
+      "properties": {
+        "employee_allowance_id": {
+          "type": "string"
+        },
+        "user": {
+          "type": "string",
+          "description": "Employee id"
+        },
+        "user_name": {
+          "type": "string"
+        },
+        "allowance_id": {
+          "type": "string"
+        },
+        "start_date": {
+          "type": "integer",
+          "description": "Unix epoch ms, inclusive day"
+        },
+        "end_date": {
+          "type": "integer",
+          "description": "Unix epoch ms, inclusive day"
+        },
+        "cancelled": {
+          "type": "boolean"
+        },
+        "cancelled_at": {
+          "type": "integer"
+        },
+        "cancelled_by": {
+          "type": "string"
+        },
+        "created_at": {
+          "type": "integer"
+        },
+        "created_by": {
+          "type": "string"
+        },
+        "updated_at": {
+          "type": "integer"
+        },
+        "updated_by": {
+          "type": "string"
+        },
+        "allowance": {
+          "description": "Current catalog row (name, type, current value, is_active)",
+          "allOf": [
+            {
+              "$ref": "#/definitions/Allowance"
+            }
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "EmployeeAllowanceEdit": {
+      "properties": {
+        "start_date": {
+          "type": "integer",
+          "description": "Unix epoch ms"
+        },
+        "end_date": {
+          "type": "integer",
+          "description": "Unix epoch ms"
+        }
+      },
+      "type": "object"
+    },
+    "EmployeeAllowanceAllResponse": {
+      "properties": {
+        "msg": {
+          "type": "string"
+        },
+        "employee_allowances": {
+          "type": "array",
+          "description": "null on error",
+          "items": {
+            "$ref": "#/definitions/EmployeeAllowance"
+          }
+        },
+        "error": {
+          "type": "object",
+          "description": "Validation errors by field (400 only)"
         }
       },
       "type": "object"
@@ -13615,6 +15455,14 @@
             "partial",
             "accepted"
           ]
+        },
+        "available": {
+          "type": "boolean",
+          "description": "Whether the work can be added to the shift from `shift_report`; absent or null when `shift_report` is not passed"
+        },
+        "unavailable_reason": {
+          "type": "string",
+          "description": "Why the work is unavailable; null when it is available"
         }
       },
       "type": "object"
@@ -13776,6 +15624,9 @@
       "properties": {
         "name": {
           "type": "string"
+        },
+        "parent_id": {
+          "type": "string"
         }
       },
       "type": "object"
@@ -13841,6 +15692,10 @@
         "deleted": {
           "type": "boolean",
           "description": "Deleted status of the work category"
+        },
+        "parent_id": {
+          "type": "string",
+          "description": "ID of the parent work category; null for root categories"
         }
       },
       "type": "object"
@@ -13852,6 +15707,9 @@
         },
         "deleted": {
           "type": "boolean"
+        },
+        "parent_id": {
+          "type": "string"
         }
       },
       "type": "object"
@@ -14961,6 +16819,14 @@
           "items": {
             "$ref": "#/definitions/WorkPrice"
           }
+        },
+        "available": {
+          "type": "boolean",
+          "description": "Whether the work can be added to the shift from `shift_report`; absent or null when `shift_report` is not passed"
+        },
+        "unavailable_reason": {
+          "type": "string",
+          "description": "Why the work is unavailable; null when it is available"
         }
       },
       "type": "object"
@@ -15014,7 +16880,8 @@
             "shift_report",
             "shift_report_list",
             "payroll",
-            "object_report"
+            "object_report",
+            "work_progress"
           ]
         },
         "template_id": {
@@ -15058,10 +16925,21 @@
         },
         "projects": {
           "type": "array",
-          "description": "Фильтр спецификаций для object_report и shift_report_list",
+          "description": "Фильтр спецификаций для object_report, shift_report_list и work_progress",
           "items": {
             "type": "string"
           }
+        },
+        "objects": {
+          "type": "array",
+          "description": "Фильтр объектов для work_progress",
+          "items": {
+            "type": "string"
+          }
+        },
+        "search": {
+          "type": "string",
+          "description": "Поиск по названию объекта для work_progress, как в GET /objects/get-stat"
         }
       },
       "type": "object"
@@ -15113,7 +16991,8 @@
             "shift_report",
             "shift_report_list",
             "payroll",
-            "object_report"
+            "object_report",
+            "work_progress"
           ]
         },
         "template_type_label": {
@@ -15171,7 +17050,8 @@
             "shift_report",
             "shift_report_list",
             "payroll",
-            "object_report"
+            "object_report",
+            "work_progress"
           ]
         },
         "label": {
@@ -15195,7 +17075,8 @@
             "shift_report",
             "shift_report_list",
             "payroll",
-            "object_report"
+            "object_report",
+            "work_progress"
           ]
         },
         "parameters": {

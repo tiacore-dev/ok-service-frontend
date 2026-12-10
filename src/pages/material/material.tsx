@@ -151,6 +151,14 @@ export const Material = () => {
             <p>Наименование: {materialData.name}</p>
             <p>Единица измерения: {materialData.measurement_unit.name}</p>
             <p>
+              Категория:{" "}
+              {materialData.category_path?.length
+                ? materialData.category_path
+                    .map((item) => item.name)
+                    .join(" → ")
+                : "Без категории"}
+            </p>
+            <p>
               Дата создания:{" "}
               {materialData.created_at
                 ? dateTimestampToLocalString(materialData.created_at)

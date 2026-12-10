@@ -21,6 +21,7 @@ import { Project } from "../../pages/project/project";
 import { Works } from "../../pages/works/works.page";
 import { Work } from "../../pages/work/work";
 import { Materials } from "../../pages/materials/materials.page";
+import { MaterialCategories } from "../../pages/material-categories/material-categories.page";
 import { Material } from "../../pages/material/material";
 import { WorkCategories } from "../../pages/work-categories/work-categories.page";
 import { MeasurementUnits } from "../../pages/measurement-units/measurement-units.page";
@@ -55,8 +56,13 @@ import { Acceptances } from "../../pages/acceptances/acceptances.page";
 import { ObjectsProgress } from "../../pages/objects-progress/objects-progress.page";
 import { SystemSettings } from "../../pages/system-settings/system-settings.page";
 import { ShiftStandards } from "../../pages/shift-standards/shift-standards.page";
+import { Allowances } from "../../pages/allowances/allowances.page";
 import { Templates } from "../../pages/templates/templates.page";
 import { TemplateParameters } from "../../pages/templates/template-parameters.page";
+import {
+  AdminMailingDetailRoute,
+  NotificationsHome,
+} from "../../pages/notifications/notification-routes";
 import { Notifications } from "../../pages/notifications/notifications.page";
 import { workPlansKeys } from "../../queries/workPlans";
 import { objectStatsKeys } from "../../queries/objectStats";
@@ -205,7 +211,15 @@ export const App = () => {
               <Route index={true} element={<></>} />
               <Route path="home" element={<Main />} />
               <Route path="account" element={<Account />} />
-              <Route path="notifications" element={<Notifications />} />
+              <Route path="notifications" element={<NotificationsHome />} />
+              <Route
+                path="notifications/personal"
+                element={<Notifications />}
+              />
+              <Route
+                path="notifications/mailings/:mailingId"
+                element={<AdminMailingDetailRoute />}
+              />
               <Route path="manual" element={<Manual />} />
               <Route path="login" element={<Login />} />
               <Route path="objects">
@@ -240,11 +254,13 @@ export const App = () => {
               </Route>
               <Route path="materials">
                 <Route index={true} element={<Materials />} />
+                <Route path="categories" element={<MaterialCategories />} />
                 <Route path=":materialId" element={<Material />} />
               </Route>
               <Route path="api-keys" element={<ApiKeys />} />
               <Route path="system-settings" element={<SystemSettings />} />
               <Route path="shift-standards" element={<ShiftStandards />} />
+              <Route path="allowances" element={<Allowances />} />
               <Route path="templates" element={<Templates />} />
               <Route
                 path="templates/parameters"

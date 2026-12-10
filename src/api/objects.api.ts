@@ -8,9 +8,21 @@ export interface EditableObjectPayload
     "object_id" | "created_at" | "created_by" | "deleted"
   > {}
 
-export const fetchObjects = async (): Promise<IObjectsList[]> => {
+export interface ObjectsQueryParams {
+  projectLeaderIds?: string[];
+}
+
+export const fetchObjects = async (
+  params: ObjectsQueryParams = {},
+): Promise<IObjectsList[]> => {
+  const projectLeaderIds = params.projectLeaderIds ?? [];
   const { data } = await apiClient.get<{ objects: IObjectsList[] }>(
     "/objects/all",
+    projectLeaderIds.length
+      ? {
+          params: { project_leader_ids: projectLeaderIds.join(",") },
+        }
+      : undefined,
   );
   return data.objects;
 };

@@ -46,9 +46,12 @@ self.addEventListener("notificationclick", (event) => {
   event.notification.close();
   const route = event.notification.data?.route;
   if (!route || !route.startsWith("/")) return;
-  event.waitUntil(
-    clients.openWindow(new URL(route, self.location.origin).href),
-  );
+  const url = new URL(route, self.location.origin);
+  if (url.origin !== self.location.origin) return;
+  if (/^\/(shifts|acceptances)\/[^/]+\/?$/.test(url.pathname)) {
+    url.hash = "comments";
+  }
+  event.waitUntil(clients.openWindow(url.href));
 });
 
 clientsClaim();

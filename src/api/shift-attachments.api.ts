@@ -1,10 +1,10 @@
 import { apiClient } from "./base";
-import type { IAttachment } from "../interfaces/attachments/IAttachment";
+import type { IShiftAttachment } from "../interfaces/attachments/IAttachment";
 
 export const fetchShiftAttachments = async (
   shiftId: string,
-): Promise<IAttachment[]> => {
-  const { data } = await apiClient.get<{ attachments?: IAttachment[] }>(
+): Promise<IShiftAttachment[]> => {
+  const { data } = await apiClient.get<{ attachments?: IShiftAttachment[] }>(
     `/shift_reports/${shiftId}/attachments`,
   );
   return data.attachments ?? [];
@@ -18,7 +18,7 @@ export const uploadShiftAttachments = async ({
 }) => {
   const form = new FormData();
   files.forEach((file) => form.append("files", file));
-  const { data } = await apiClient.post<{ attachments?: IAttachment[] }>(
+  const { data } = await apiClient.post<{ attachments?: IShiftAttachment[] }>(
     `/shift_reports/${shiftId}/attachments`,
     form,
   );

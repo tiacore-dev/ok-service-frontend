@@ -1,9 +1,10 @@
-import { Breadcrumb, Space } from "antd";
+import { Breadcrumb, DatePicker, Space, Typography } from "antd";
 import * as React from "react";
 import { Link } from "react-router-dom";
 import { useSelector } from "react-redux";
 import { getCurrentRole, getCurrentUserId } from "../../store/modules/auth";
-import { getToday } from "../../utils/dateConverter";
+import { dateFormat, getToday } from "../../utils/dateConverter";
+import dayjs, { type Dayjs } from "dayjs";
 import { RoleId } from "../../interfaces/roles/IRole";
 import { useUsersMap } from "../../queries/users";
 import { useObjectsMap } from "../../queries/objects";
@@ -14,15 +15,16 @@ import { IShiftReportQueryParams } from "../../interfaces/shiftReports/IShiftRep
 import { ObjectProjectsCard } from "./components/objectProjectsCard";
 import { UsersAssignmentsCard } from "./components/usersAssignmentsCard";
 import { useAssignmentData } from "./hooks/useAssignmentData";
-import { useCreateShiftReportMutation } from "../../hooks/QueryActions/shift-reports/shift-reports.mutations";
 import "./assignment.less";
-import { ObjectStatusId } from "../../interfaces/objectStatuses/IObjectStatus";
 import { useLeavesQuery } from "../../queries/leaves";
 import { usePositionsMap } from "../../queries/positions";
 
 export const Assignment = () => {
-  const date_from = React.useMemo(() => getToday().getTime(), []);
-  const [date_to, setDateTo] = React.useState(new Date().getTime());
+  const [assignmentDate, setAssignmentDate] = React.useState<Dayjs>(() =>
+    dayjs(getToday()),
+  );
+  const date_from = assignmentDate.startOf("day").valueOf();
+  const date_to = assignmentDate.endOf("day").valueOf();
 
   const queryParams: IShiftReportQueryParams = {
     sort_by: "date",
@@ -41,7 +43,12 @@ export const Assignment = () => {
   const authData = useSelector((state: IState) => state.auth);
   const isAuth = authData.isAuth;
 
-  const { usersMap, users } = useUsersMap({ enabled: isAuth });
+  const {
+    usersMap,
+    users,
+    isLoading: usersLoading,
+    isError: usersError,
+  } = useUsersMap({ enabled: isAuth });
   const { positionsMap } = usePositionsMap({ enabled: isAuth });
   const { objectsMap } = useObjectsMap({ enabled: isAuth });
   const { projects: projectsList, projectsMap } = useProjectsMap({
@@ -79,24 +86,6 @@ export const Assignment = () => {
     userId,
   });
 
-  const assignOptions = React.useMemo(() => {
-    if (!projectsList || !objectsMap)
-      return [] as { value: string; label: string }[];
-    return projectsList
-      .filter(
-        (p) =>
-          p.project_id &&
-          objectsMap[p.object]?.status === ObjectStatusId.ACTIVE,
-      )
-      .filter((p) =>
-        role === RoleId.PROJECT_LEADER ? p.project_leader === userId : true,
-      )
-      .map((p) => ({
-        value: p.project_id!,
-        label: `${objectsMap[p.object]?.name} — ${p.name}`,
-      }));
-  }, [projectsList, objectsMap, role, userId]);
-
   const userOptions = React.useMemo(() => {
     return userShiftData
       .filter((user) => usersMap[user.userId]?.is_active !== false)
@@ -105,32 +94,6 @@ export const Assignment = () => {
         label: usersMap[user.userId]?.name ?? user.userId,
       }));
   }, [userShiftData, usersMap]);
-
-  const { mutate: createShift, isPending: isAssigning } =
-    useCreateShiftReportMutation();
-
-  const assignUserToProject = React.useCallback(
-    (user_to_assign: string, projectId: string) => {
-      const now = Date.now();
-      createShift(
-        {
-          user: user_to_assign,
-          project: projectId,
-          date: now,
-          signed: false,
-          night_shift: false,
-          extreme_conditions: false,
-          short_shift: false,
-        },
-        {
-          onSuccess: () => {
-            setDateTo(Date.now());
-          },
-        },
-      );
-    },
-    [createShift],
-  );
 
   return (
     <>
@@ -144,6 +107,16 @@ export const Assignment = () => {
           },
         ]}
       />
+
+      <Space className="assignment-page__date" align="center">
+        <Typography.Text>Дата назначения</Typography.Text>
+        <DatePicker
+          value={assignmentDate}
+          format={dateFormat}
+          inputReadOnly
+          onChange={(date) => date && setAssignmentDate(date)}
+        />
+      </Space>
 
       <div className="assignment-page__layout">
         <div className="assignment-page__column">
@@ -159,10 +132,9 @@ export const Assignment = () => {
                 positionsMap={positionsMap}
                 loading={isLoading}
                 userOptions={userOptions}
-                onAssignUser={(projectId, userId) =>
-                  assignUserToProject(userId, projectId)
-                }
-                assigning={isAssigning}
+                date={date_from}
+                usersLoading={usersLoading}
+                usersError={usersError}
               />
             ))}
           </Space>
@@ -176,9 +148,6 @@ export const Assignment = () => {
             usersMap={usersMap}
             positionsMap={positionsMap}
             loading={isLoading}
-            assignOptions={assignOptions}
-            onAssign={assignUserToProject}
-            assigning={isAssigning}
           />
         </div>
       </div>

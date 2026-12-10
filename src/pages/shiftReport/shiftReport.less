@@ -66,6 +66,36 @@
   gap: 8px;
 }
 
+.shift-report__table .shift-report__summary-cell {
+  padding: 12px !important;
+}
+
+.shift-report__summary-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.shift-report__payroll-allowance-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+
+.shift-report__payroll-allowance-name .ant-tag {
+  margin-inline-end: 0;
+}
+
+.shift-report__summary-cell--total {
+  border-top: 1px solid #f0f0f0 !important;
+}
+
+.shift-report__summary-line--total {
+  font-size: 16px;
+}
+
 .shift-report__table .ant-table-cell {
   padding: 12px 12px !important;
 }
@@ -99,6 +129,14 @@
 
   .shift-report__materials-table .ant-table-cell {
     padding: 10px 12px !important;
+  }
+
+  .shift-report__summary-line {
+    align-items: flex-start;
+  }
+
+  .shift-report__payroll-allowance-name {
+    min-width: 0;
   }
 }
 .shift-report__places-section {
@@ -147,6 +185,11 @@
   margin: 0;
 }
 
+.shift-report__attachments-header .ant-btn
+  .shift-report__attachments-add-label--mobile {
+  display: none;
+}
+
 .shift-report__attachments-list {
   border-top: 1px solid #f0f0f0;
 }
@@ -155,7 +198,9 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 8px;
   min-height: 44px;
+  padding: 6px 0;
   border-bottom: 1px solid #f0f0f0;
 }
 
@@ -169,7 +214,24 @@
   text-align: left;
 }
 
+.shift-report__attachment-content {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.shift-report__attachment-title-line {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 8px;
+}
+
 .shift-report__attachment-name {
+  min-width: 0;
+  flex: 1;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -180,9 +242,29 @@
   color: #8c8c8c;
 }
 
+.shift-report__attachment-metadata {
+  display: block;
+  overflow-wrap: anywhere;
+  color: #8c8c8c;
+  font-size: 13px;
+  line-height: 18px;
+}
+
 .shift-report__attachment-actions {
   display: flex;
+  flex: 0 0 auto;
   align-items: center;
+  gap: 2px;
+}
+
+.shift-report__attachment-item .shift-report__attachment-mobile-actions {
+  display: none;
+}
+
+.shift-report__attachment-actions .ant-btn {
+  width: 32px;
+  height: 32px;
+  padding: 4px;
 }
 
 .shift-report__attachment-pdf-preview {
@@ -196,6 +278,33 @@
   overflow: auto;
   white-space: pre-wrap;
   word-break: break-word;
+}
+
+@media (max-width: 575px) {
+  .shift-report__attachments-header .ant-btn
+    .shift-report__attachments-add-label--desktop {
+    display: none;
+  }
+
+  .shift-report__attachments-header .ant-btn
+    .shift-report__attachments-add-label--mobile {
+    display: inline;
+  }
+
+  .shift-report__attachment-actions--desktop {
+    display: none;
+  }
+
+  .shift-report__attachment-item .shift-report__attachment-mobile-actions {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    margin-left: auto;
+    padding: 4px;
+  }
 }
 
 .shift-report__places .ant-input {

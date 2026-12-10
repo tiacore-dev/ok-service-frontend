@@ -1,7 +1,7 @@
 import React, { useCallback, useMemo } from "react";
 import { ActionDialog } from "../ActionDialog";
 import { EditTwoTone, PlusCircleTwoTone } from "@ant-design/icons";
-import { Checkbox, Form, Input, Select, Space } from "antd";
+import { Alert, Checkbox, Form, Input, Select, Space, TreeSelect } from "antd";
 import { IMaterial } from "../../../interfaces/materials/IMaterial";
 import {
   clearCreateMaterialState,
@@ -19,6 +19,8 @@ import { NotificationContext } from "../../../contexts/NotificationContext";
 import { useNavigate } from "react-router-dom";
 import { useMeasurementUnitsQuery } from "../../../queries/measurementUnits";
 import { selectFilterHandler } from "../../../utils/selectFilterHandler";
+import { useMaterialCategoriesQuery } from "../../../queries/materialCategories";
+import { materialCategoryOptions } from "../../../utils/materialCategoryTree";
 
 interface IEditableMaterialDialogProps {
   material?: IMaterial;
@@ -31,6 +33,15 @@ export const EditableMaterialDialog = (props: IEditableMaterialDialogProps) => {
   const updateMaterialMutation = useUpdateMaterialMutation();
   const { data: measurementUnits = [], isPending: isMeasurementUnitsPending } =
     useMeasurementUnitsQuery();
+  const {
+    data: materialCategories = [],
+    isPending: isMaterialCategoriesPending,
+    isError: isMaterialCategoriesError,
+  } = useMaterialCategoriesQuery();
+  const categoryOptions = useMemo(
+    () => materialCategoryOptions(materialCategories),
+    [materialCategories],
+  );
   const measurementUnitOptions = useMemo(
     () =>
       measurementUnits.map((unit) => ({
@@ -115,6 +126,7 @@ export const EditableMaterialDialog = (props: IEditableMaterialDialogProps) => {
           name: material.name,
           measurement_unit:
             material.measurement_unit?.measurement_unit_id ?? "",
+          category_id: material.category_id ?? null,
           deleted: material.deleted,
           sent: false,
         }),
@@ -138,6 +150,13 @@ export const EditableMaterialDialog = (props: IEditableMaterialDialogProps) => {
     [dispatch],
   );
 
+  const handleCategoryChange = useCallback(
+    (value?: string) => {
+      dispatch(editMaterialAction.setCategory(value ?? null));
+    },
+    [dispatch],
+  );
+
   const handleDeleteToggle = useCallback(() => {
     dispatch(editMaterialAction.toggleDelete());
   }, []);
@@ -156,12 +175,37 @@ export const EditableMaterialDialog = (props: IEditableMaterialDialogProps) => {
       modalText={
         <Space className="editable_material_dialog">
           <Form layout="horizontal" className="editable-material-dialog__form">
+            {isMaterialCategoriesError && (
+              <Alert
+                type="error"
+                showIcon
+                message="Не удалось загрузить категории материалов"
+              />
+            )}
             <Form.Item
               labelCol={{ span: 6 }}
               wrapperCol={{ span: 18 }}
               label="Наименование"
             >
               <Input value={data.name} onChange={handleNameChange} />
+            </Form.Item>
+
+            <Form.Item
+              labelCol={{ span: 6 }}
+              wrapperCol={{ span: 18 }}
+              label="Категория"
+            >
+              <TreeSelect
+                allowClear
+                showSearch
+                treeNodeFilterProp="title"
+                placeholder="Без категории"
+                loading={isMaterialCategoriesPending}
+                value={data.category_id ?? undefined}
+                onChange={handleCategoryChange}
+                treeData={categoryOptions}
+                style={{ width: "100%" }}
+              />
             </Form.Item>
 
             <Form.Item

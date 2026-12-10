@@ -1,7 +1,7 @@
 import React, { useCallback, useMemo } from "react";
 import { ActionDialog } from "../ActionDialog";
 import { EditTwoTone, PlusCircleTwoTone } from "@ant-design/icons";
-import { Checkbox, DatePicker, Form, Input, Select, Space } from "antd";
+import { Alert, Checkbox, DatePicker, Form, Input, Select, Space } from "antd";
 import { IShiftReport } from "../../../interfaces/shiftReports/IShiftReport";
 import {
   clearCreateShiftReportState,
@@ -25,6 +25,7 @@ import {
   useProjectsMap,
   useProjectStatusesQuery,
 } from "../../../queries/projects";
+import { useAllowancesQuery } from "../../../queries/allowances";
 
 interface IEditableShiftReportDialogProps {
   shiftReport?: IShiftReport;
@@ -96,6 +97,11 @@ export const EditableShiftReportDialog = (
   );
 
   const { users } = useUsersMap();
+  const { data: availableAllowances = [], isPending: allowancesPending } =
+    useAllowancesQuery(
+      { is_active: true, project_id: data.project || undefined },
+      { enabled: role !== RoleId.USER && Boolean(data.project) },
+    );
   const userMap = users
     .filter((user) => user.role === RoleId.USER || user.user_id === userId)
     .map((el) => ({
@@ -108,17 +114,27 @@ export const EditableShiftReportDialog = (
     !shiftReport || (shiftReport.user === userId && !data.signed);
 
   const handleConfirm = useCallback(() => {
+    const { allowance_ids, night_shift, extreme_conditions, ...editableData } =
+      shiftReportData;
+    const hasLegacyAllowanceFlags = Boolean(
+      shiftReport?.night_shift || shiftReport?.extreme_conditions,
+    );
+    const reportData = {
+      ...editableData,
+      ...(hasLegacyAllowanceFlags ? { night_shift, extreme_conditions } : {}),
+      ...(hasLegacyAllowanceFlags ? {} : { allowances: allowance_ids }),
+    };
     if (shiftReport) {
       editReportMutation({
         report_id: shiftReport.shift_report_id,
-        reportData: shiftReportData,
+        reportData,
       });
     } else {
-      const reportData = {
-        ...shiftReportData,
+      const createData = {
+        ...reportData,
         user: role === RoleId.USER ? userId : shiftReportData.user,
       };
-      createReportMutation(reportData);
+      createReportMutation(createData);
     }
   }, [
     shiftReport,
@@ -239,36 +255,44 @@ export const EditableShiftReportDialog = (
                 disabled={sent || !canEditComment}
               />
             </Form.Item>
-            {role !== RoleId.USER && (
-              <Form.Item
-                labelCol={{ span: 10 }}
-                wrapperCol={{ span: 14 }}
-                label="Ночная смена (+25%)"
-              >
-                <Checkbox
-                  checked={data.night_shift}
-                  onChange={() =>
-                    dispatch(editShiftReportAction.toggleNightShift())
-                  }
-                  disabled={sent}
-                />
-              </Form.Item>
-            )}
-            {role !== RoleId.USER && (
-              <Form.Item
-                labelCol={{ span: 10 }}
-                wrapperCol={{ span: 14 }}
-                label="Особые условия (+25%)"
-              >
-                <Checkbox
-                  checked={data.extreme_conditions}
-                  onChange={() =>
-                    dispatch(editShiftReportAction.toggleExtremeConditions())
-                  }
-                  disabled={sent}
-                />
-              </Form.Item>
-            )}
+            {role !== RoleId.USER &&
+              (shiftReport?.night_shift || shiftReport?.extreme_conditions ? (
+                <Form.Item label="Начисления">
+                  <Alert
+                    type="info"
+                    showIcon
+                    message="Для этой исторической смены сохранены прежние условия начисления. Они останутся без изменений."
+                  />
+                </Form.Item>
+              ) : (
+                <Form.Item
+                  labelCol={{ span: 6 }}
+                  wrapperCol={{ span: 18 }}
+                  label="Надбавки"
+                >
+                  <Select
+                    mode="multiple"
+                    allowClear
+                    showSearch
+                    filterOption={selectFilterHandler}
+                    value={data.allowance_ids}
+                    onChange={(value: string[]) =>
+                      dispatch(editShiftReportAction.setAllowanceIds(value))
+                    }
+                    loading={allowancesPending}
+                    disabled={sent || !data.project || allowancesPending}
+                    options={availableAllowances.map((allowance) => ({
+                      label: `${allowance.name} (${allowance.type === "percentage" ? `${allowance.value}%` : `${allowance.value} ₽`})`,
+                      value: allowance.allowance_id,
+                    }))}
+                    placeholder={
+                      data.project
+                        ? "Выберите надбавки"
+                        : "Сначала выберите спецификацию"
+                    }
+                  />
+                </Form.Item>
+              ))}
             {canSetShortShift && (
               <Form.Item
                 labelCol={{ span: 10 }}

@@ -1,7 +1,17 @@
-import { Alert, Button, Image, Modal, Spin, Typography, Upload } from "antd";
+import {
+  Alert,
+  Button,
+  Dropdown,
+  Image,
+  Modal,
+  Spin,
+  Typography,
+  Upload,
+} from "antd";
 import {
   DeleteTwoTone,
   DownloadOutlined,
+  MoreOutlined,
   FileImageOutlined,
   FileTextOutlined,
   PlusOutlined,
@@ -11,7 +21,7 @@ import "@react-pdf-viewer/core/lib/styles/index.css";
 import React from "react";
 import { NotificationContext } from "../../contexts/NotificationContext";
 import { ActionDialog } from "../../components/ActionDialogs/ActionDialog";
-import type { IAttachment } from "../../interfaces/attachments/IAttachment";
+import type { IShiftAttachment } from "../../interfaces/attachments/IAttachment";
 import {
   useDeleteShiftAttachmentMutation,
   useDownloadShiftAttachmentMutation,
@@ -28,6 +38,16 @@ const pdf = (n: string) => /\.pdf$/i.test(n);
 const text = (n: string) => /\.(txt|csv|json|xml|log|md)$/i.test(n);
 const size = (v: number) =>
   v < 1048576 ? `${Math.round(v / 1024)} КБ` : `${(v / 1048576).toFixed(1)} МБ`;
+const attachmentDateTime = (value?: number | null) =>
+  value != null && Number.isFinite(value)
+    ? new Date(value).toLocaleString("ru-RU", {
+        day: "2-digit",
+        month: "2-digit",
+        year: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+      })
+    : "—";
 export const ShiftReportAttachments = ({
   shiftId,
   canUpload,
@@ -41,8 +61,10 @@ export const ShiftReportAttachments = ({
   const [url, setUrl] = React.useState<string | null>(null);
   const [name, setName] = React.useState("");
   const [content, setContent] = React.useState<string | null>(null);
+  const [fileToDelete, setFileToDelete] =
+    React.useState<IShiftAttachment | null>(null);
   const files = q.data ?? [];
-  const download = async (f: IAttachment) => {
+  const download = async (f: IShiftAttachment) => {
     try {
       const b = await get.mutateAsync({
         shiftId,
@@ -61,7 +83,7 @@ export const ShiftReportAttachments = ({
       });
     }
   };
-  const preview = async (f: IAttachment) => {
+  const preview = async (f: IShiftAttachment) => {
     try {
       const b = await get.mutateAsync({
         shiftId,
@@ -80,6 +102,14 @@ export const ShiftReportAttachments = ({
         description: "Не удалось открыть предпросмотр",
       });
     }
+  };
+  const confirmDelete = async () => {
+    if (!fileToDelete) return;
+    await d.mutateAsync({
+      shiftId,
+      attachmentId: fileToDelete.attachment_id,
+    });
+    setFileToDelete(null);
   };
   const uploadFiles = async (files: File[]) => {
     try {
@@ -115,7 +145,12 @@ export const ShiftReportAttachments = ({
             }}
           >
             <Button type="primary" icon={<PlusOutlined />}>
-              Добавить вложение
+              <span className="shift-report__attachments-add-label--desktop">
+                Добавить вложение
+              </span>
+              <span className="shift-report__attachments-add-label--mobile">
+                Добавить
+              </span>
             </Button>
           </Upload>
         )}
@@ -136,6 +171,7 @@ export const ShiftReportAttachments = ({
               <Button
                 className="shift-report__attachment-main"
                 type="link"
+                title={file.name}
                 onClick={() => void preview(file)}
                 icon={
                   image(file.name) ? (
@@ -145,14 +181,23 @@ export const ShiftReportAttachments = ({
                   )
                 }
               >
-                <span className="shift-report__attachment-name">
-                  {file.name}
-                </span>
-                <span className="shift-report__attachment-size">
-                  {size(file.file_size)}
+                <span className="shift-report__attachment-content">
+                  <span className="shift-report__attachment-title-line">
+                    <span className="shift-report__attachment-name">
+                      {file.name}
+                    </span>
+                    <span className="shift-report__attachment-size">
+                      {size(file.file_size)}
+                    </span>
+                  </span>
+                  <span className="shift-report__attachment-metadata">
+                    {file.created_by?.name?.trim() || "Автор недоступен"}
+                    <span aria-hidden="true"> · </span>
+                    {attachmentDateTime(file.created_at)}
+                  </span>
                 </span>
               </Button>
-              <div className="shift-report__attachment-actions">
+              <div className="shift-report__attachment-actions shift-report__attachment-actions--desktop">
                 <Button
                   type="link"
                   icon={<DownloadOutlined />}
@@ -179,6 +224,38 @@ export const ShiftReportAttachments = ({
                   />
                 )}
               </div>
+              <Dropdown
+                trigger={["click"]}
+                placement="bottomRight"
+                menu={{
+                  items: [
+                    {
+                      key: "download",
+                      icon: <DownloadOutlined />,
+                      label: "Скачать",
+                      onClick: () => void download(file),
+                    },
+                    ...(canDelete
+                      ? [
+                          {
+                            key: "delete",
+                            icon: <DeleteTwoTone twoToneColor="#e40808" />,
+                            label: "Удалить",
+                            danger: true,
+                            onClick: () => setFileToDelete(file),
+                          },
+                        ]
+                      : []),
+                  ],
+                }}
+              >
+                <Button
+                  className="shift-report__attachment-mobile-actions"
+                  type="text"
+                  icon={<MoreOutlined />}
+                  aria-label={`Действия с вложением ${file.name}`}
+                />
+              </Dropdown>
             </div>
           ))}
         </div>
@@ -203,6 +280,20 @@ export const ShiftReportAttachments = ({
             </Worker>
           </div>
         ) : null}
+      </Modal>
+      <Modal
+        open={Boolean(fileToDelete)}
+        title={`Подтвердите удаление вложения ${fileToDelete?.name ?? ""}`}
+        okText="Удалить"
+        cancelText="Отмена"
+        okButtonProps={{ danger: true }}
+        confirmLoading={d.isPending}
+        onOk={confirmDelete}
+        onCancel={() => setFileToDelete(null)}
+      >
+        <p>
+          Вы уверены, что хотите удалить вложение {fileToDelete?.name ?? ""}?
+        </p>
       </Modal>
       <Image
         src={url ?? undefined}

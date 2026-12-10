@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { Breadcrumb, Card, Layout, Spin, Table } from "antd";
+import { Breadcrumb, Card, Layout, Spin, Table, Tag, Typography } from "antd";
 import Title from "antd/es/typography/Title";
 import { useParams } from "react-router-dom";
 import { useSelector } from "react-redux";
@@ -53,6 +53,7 @@ import {
   getShiftWorkAvailability,
   getUnavailableShiftWorkIds,
 } from "../../utils/shiftWorkAvailability";
+import { formatNumber } from "../../utils/formatNumber";
 
 export const ShiftReport = () => {
   const currentRole = useSelector(getCurrentRole);
@@ -235,7 +236,7 @@ export const ShiftReport = () => {
 
   const projectName = projectData?.name;
   const projectLeaderName = projectData
-    ? (usersMap[projectData.project_leader]?.name ?? projectData.project_leader)
+    ? usersMap[projectData.project_leader]?.name ?? projectData.project_leader
     : undefined;
 
   const objectName = React.useMemo(
@@ -368,6 +369,27 @@ export const ShiftReport = () => {
     );
   }, [shiftReportDetails]);
 
+  const savedAllowancesSum = (shiftReportData?.allowances ?? []).reduce(
+    (sum, allowance) => sum + allowance.amount,
+    0,
+  );
+  const allowances = shiftReportData?.allowances ?? [];
+  const hasAllowances = allowances.length > 0;
+  const hasPayrollSummary = Boolean(
+    hasAllowances ||
+      shiftReportData?.night_shift ||
+      shiftReportData?.extreme_conditions ||
+      shiftReportData?.shift_report_payroll_sum != null ||
+      shiftReportDetails.length > 0,
+  );
+  const payrollBaseSum = shiftReportData?.signed
+    ? shiftReportData.shift_report_details_sum ?? totalSum
+    : totalSum;
+  const displayedPayrollSum = shiftReportData?.signed
+    ? shiftReportData.shift_report_payroll_sum ??
+      payrollBaseSum + savedAllowancesSum
+    : payrollBaseSum + savedAllowancesSum;
+
   const edit = React.useCallback((record: IShiftReportDetailsListColumn) => {
     setCurrentRecord(record);
     setModalVisible(true);
@@ -471,11 +493,6 @@ export const ShiftReport = () => {
       workRender,
     ],
   );
-
-  const footer = React.useCallback(() => {
-    if (!shiftReportDetails.length) return null;
-    return `Итого по отчету: ${totalSum} руб.`;
-  }, [shiftReportDetails.length, totalSum]);
 
   const handleDeleteShiftReport = React.useCallback(() => {
     if (
@@ -668,8 +685,76 @@ export const ShiftReport = () => {
           dataSource={checkedData}
           columns={columns}
           loading={isDetailsLoading}
-          footer={footer}
           className="shift-report__table"
+          summary={() => {
+            if (!hasPayrollSummary) return null;
+
+            const summaryColSpan = columns.filter(
+              (column) => !column.hidden,
+            ).length;
+
+            return (
+              <Table.Summary>
+                {hasAllowances && (
+                  <>
+                    <Table.Summary.Row>
+                      <Table.Summary.Cell
+                        index={0}
+                        colSpan={summaryColSpan}
+                        className="shift-report__summary-cell"
+                      >
+                        <div className="shift-report__summary-line">
+                          <span>Сумма работ</span>
+                          <span>{formatNumber(payrollBaseSum)}</span>
+                        </div>
+                      </Table.Summary.Cell>
+                    </Table.Summary.Row>
+                    {allowances.map((allowance) => (
+                      <Table.Summary.Row key={allowance.allowance_id}>
+                        <Table.Summary.Cell
+                          index={0}
+                          colSpan={summaryColSpan}
+                          className="shift-report__summary-cell"
+                        >
+                          <div className="shift-report__summary-line">
+                            <span className="shift-report__payroll-allowance-name">
+                              {allowance.name}
+                              <Typography.Text type="secondary">
+                                {allowance.type === "percentage"
+                                  ? `${allowance.value}%`
+                                  : formatNumber(allowance.value)}
+                              </Typography.Text>
+                              {allowance.source === "automatic" && (
+                                <Tag color="blue">По периоду</Tag>
+                              )}
+                              {allowance.source === "manual" && (
+                                <Tag>По спецификации</Tag>
+                              )}
+                            </span>
+                            <span>{`${allowance.amount > 0 ? "+" : ""}${formatNumber(allowance.amount)}`}</span>
+                          </div>
+                        </Table.Summary.Cell>
+                      </Table.Summary.Row>
+                    ))}
+                  </>
+                )}
+                <Table.Summary.Row>
+                  <Table.Summary.Cell
+                    index={0}
+                    colSpan={summaryColSpan}
+                    className="shift-report__summary-cell shift-report__summary-cell--total"
+                  >
+                    <div className="shift-report__summary-line shift-report__summary-line--total">
+                      <span>Итого</span>
+                      <Typography.Text strong>
+                        {formatNumber(displayedPayrollSum)}
+                      </Typography.Text>
+                    </div>
+                  </Table.Summary.Cell>
+                </Table.Summary.Row>
+              </Table.Summary>
+            );
+          }}
         />
 
         <Title level={4} className="shift-report__materials-title">

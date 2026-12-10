@@ -9,6 +9,7 @@ import { IState } from "../../store/modules";
 import {
   BarChartOutlined,
   BarsOutlined,
+  BellOutlined,
   FileDoneOutlined,
   FileTextOutlined,
   InfoCircleOutlined,
@@ -40,6 +41,15 @@ export const AppHeader = React.memo(({ isMobile }: { isMobile: boolean }) => {
       navigate("/home");
     },
   });
+
+  if (role === RoleId.ADMIN) {
+    desktopItems.push({
+      key: "notification-mailings",
+      label: "Журнал рассылок",
+      icon: <BellOutlined />,
+      onClick: () => navigate("/notifications"),
+    });
+  }
 
   desktopItems.push({
     key: "shifts",
@@ -176,6 +186,15 @@ export const AppHeader = React.memo(({ isMobile }: { isMobile: boolean }) => {
             navigate("/shift-standards");
           },
         },
+        ...(role === RoleId.ADMIN
+          ? [
+              {
+                key: "allowances",
+                label: "Надбавки",
+                onClick: () => navigate("/allowances"),
+              },
+            ]
+          : []),
         ...(role === RoleId.ADMIN ||
         role === RoleId.MANAGER ||
         role === RoleId.PROJECT_LEADER

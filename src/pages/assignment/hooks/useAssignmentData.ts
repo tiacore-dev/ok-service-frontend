@@ -174,7 +174,13 @@ export const useAssignmentData = (params: {
           leaveReason: leave ? leave.reason : undefined,
         };
       });
-  }, [filteredShiftReportsData, users, projectsMap, objectsMap]);
+  }, [
+    filteredShiftReportsData,
+    leaveListsData,
+    users,
+    projectsMap,
+    objectsMap,
+  ]);
 
   return { objectsShiftData, userShiftData };
 };
