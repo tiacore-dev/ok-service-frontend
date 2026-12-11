@@ -7,11 +7,9 @@ import { useProjectsMap } from "../../../../queries/projects";
 import { dateTimestampToLocalString } from "../../../../utils/dateConverter";
 import { useShiftReportsQuery } from "../../../../hooks/QueryActions/shift-reports/shift-reports.query";
 import { fetchShiftReportDetails } from "../../../../api/shift-report-details.api";
-import { useWorksMap } from "../../../../queries/works";
+import type { IShiftReportDetailsList } from "../../../../interfaces/shiftReportDetails/IShiftReportDetailsList";
 import { generateDocument } from "../../../../api/download.api";
-import type { IProjectWorksList } from "../../../../interfaces/projectWorks/IProjectWorksList";
 import { useUsersMap } from "../../../../queries/users";
-import { useProjectWorksMap } from "../../../../queries/projectWorks";
 import { useLeavesQuery } from "../../../../queries/leaves";
 import { leaveReasonesMap } from "../../../../queries/leaveReasons";
 
@@ -70,13 +68,6 @@ export interface ExportExcelObjectDetails {
   detail_summ: number;
 }
 
-type ShiftReportDetail = {
-  work?: string;
-  quantity?: number;
-  summ?: number;
-  project_work?: string;
-};
-
 export const useDownloadShiftReportsWithDetails = ({
   currentFilters,
 }: DownloadShiftReportsWithDetailsProps) => {
@@ -97,26 +88,8 @@ export const useDownloadShiftReportsWithDetails = ({
   const { projectsMap } = useProjectsMap();
   const { objectsMap } = useObjectsMap();
   const { usersMap } = useUsersMap();
-  const { worksMap } = useWorksMap();
 
-  const { projectWorks: allProjectWorks = [] } = useProjectWorksMap();
   const { data: leaveListsData } = useLeavesQuery();
-
-  const projectWorksById = React.useMemo(() => {
-    const map: Record<string, IProjectWorksList> = {};
-    const projectWorksArray = Array.isArray(allProjectWorks)
-      ? (allProjectWorks as IProjectWorksList[])
-      : [];
-
-    for (const projectWork of projectWorksArray) {
-      const projectWorkId = projectWork?.project_work_id;
-      if (projectWorkId) {
-        map[projectWorkId] = projectWork;
-      }
-    }
-
-    return map;
-  }, [allProjectWorks]);
 
   const selectedUserId =
     currentFilters?.users && currentFilters.users.length === 1
@@ -160,8 +133,8 @@ export const useDownloadShiftReportsWithDetails = ({
               shift_report: report.shift_report_id,
             });
 
-            const details = (detailsResponse.shift_report_details ||
-              []) as ShiftReportDetail[];
+            const details: IShiftReportDetailsList[] =
+              detailsResponse.shift_report_details || [];
 
             return {
               report,
@@ -223,13 +196,9 @@ export const useDownloadShiftReportsWithDetails = ({
         }
 
         for (const detail of details) {
-          const projectWorkId = detail.project_work;
-          const projectWork = projectWorkId
-            ? projectWorksById[projectWorkId]
-            : undefined;
           const workId = detail.work;
-          const categoryWorkName = workId ? worksMap[workId]?.name || "" : "";
-          const projectWorkName = projectWork?.project_work_name || "";
+          const categoryWorkName = detail.work_info?.name ?? workId ?? "";
+          const projectWorkName = detail.project_work?.name || "";
           const quantity = detail.quantity ?? 0;
           const summ = detail.summ ?? 0;
           const coast = quantity > 0 ? summ / quantity : 0;
@@ -319,11 +288,9 @@ export const useDownloadShiftReportsWithDetails = ({
       currentFilters?.date_to,
       selectedUserId,
       objectsMap,
-      projectWorksById,
       projectsMap,
       shiftReportsData,
       usersMap,
-      worksMap,
     ]);
 
   const handleDownload = async (blob: Blob, fileName: string) => {

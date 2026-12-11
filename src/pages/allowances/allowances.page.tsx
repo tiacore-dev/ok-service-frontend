@@ -12,6 +12,7 @@ import {
   Select,
   Space,
   Spin,
+  Switch,
   Table,
   Tag,
 } from "antd";
@@ -49,7 +50,11 @@ export const Allowances = () => {
   const openCreate = () => {
     setEditing(null);
     form.resetFields();
-    form.setFieldsValue({ type: "percentage", is_active: true });
+    form.setFieldsValue({
+      type: "percentage",
+      is_active: true,
+      is_default: false,
+    });
     setModalOpen(true);
   };
   const openEdit = (allowance: IAllowance) => {
@@ -86,6 +91,13 @@ export const Allowances = () => {
       key: "value",
       render: (_: unknown, row: IAllowance) =>
         row.type === "percentage" ? `${row.value}%` : `${row.value} ₽`,
+    },
+    {
+      title: "Доступна по умолчанию",
+      dataIndex: "is_default",
+      key: "is_default",
+      render: (isDefault: boolean) =>
+        isDefault ? <Tag color="blue">Да</Tag> : <Tag>Нет</Tag>,
     },
     {
       title: "Статус",
@@ -191,7 +203,11 @@ export const Allowances = () => {
         <Form
           form={form}
           layout="vertical"
-          initialValues={{ type: "percentage", is_active: true }}
+          initialValues={{
+            type: "percentage",
+            is_active: true,
+            is_default: false,
+          }}
         >
           <Form.Item
             name="name"
@@ -210,6 +226,13 @@ export const Allowances = () => {
                 { label: "Фиксированная сумма", value: "fixed" },
               ]}
             />
+          </Form.Item>
+          <Form.Item
+            name="is_default"
+            label="Доступна по умолчанию"
+            valuePropName="checked"
+          >
+            <Switch />
           </Form.Item>
           <Form.Item
             noStyle

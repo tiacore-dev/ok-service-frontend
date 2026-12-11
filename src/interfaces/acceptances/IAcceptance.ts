@@ -1,3 +1,5 @@
+import type { ICatalogReference } from "../catalog/ICatalogReference";
+
 export type AcceptanceStatus =
   | "presented"
   | "violations_found"
@@ -23,8 +25,14 @@ export interface IWorkAcceptanceRelation {
   id: string;
   acceptance_id: string;
   work_id: string;
+  work_info?: ICatalogReference | null;
   quantity: number;
 }
+
+export type EditableWorkAcceptanceRelationPayload = Omit<
+  IWorkAcceptanceRelation,
+  "id" | "work_info"
+>;
 
 export interface IWorkAcceptanceRelationBulkCreatePayload {
   acceptance_id: string;

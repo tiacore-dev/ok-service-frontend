@@ -235,11 +235,11 @@ export const WorkMaterialRelationsTable = ({
       title: relationTitle,
       dataIndex: relationField,
       key: relationField,
-      render: (value: string) => {
+      render: (value: string, record: IWorkMaterialRelationsListColumn) => {
         if (relationField === "work") {
-          return worksMap[value]?.name ?? value;
+          return record.work_info?.name ?? worksMap[value]?.name ?? value;
         }
-        return materialsMap[value]?.name ?? value;
+        return record.material_info?.name ?? materialsMap[value]?.name ?? value;
       },
     },
     {

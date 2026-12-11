@@ -62,7 +62,7 @@ export const ProjectBulkAssignment = ({
   const relationsQuery = useProjectPlaceRelationsQuery();
   const allowancesQuery = useAllowancesQuery({
     is_active: true,
-    project_id: projectId,
+    available_for_project_id: projectId,
   });
 
   const visibleUsers = useMemo(() => {

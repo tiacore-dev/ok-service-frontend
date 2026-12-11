@@ -6,6 +6,11 @@ import axios, {
 import { notification } from "antd";
 import { store } from "../store/appStore";
 import { authlogout, refreshToken } from "../store/modules/auth";
+import {
+  clearRefreshedAuthTokens,
+  readRefreshedAuthTokens,
+  saveRefreshedAuthTokens,
+} from "../store/modules/authTokenSync";
 
 const API_BASE_URL = process.env.REACT_APP_API_URL;
 
@@ -54,10 +59,30 @@ const notifyAuthUnavailable = () => {
   });
 };
 
-const refreshAccessToken = async (): Promise<string> => {
-  const refreshTokenValue = store.getState().auth.refresh_token;
+const refreshAccessToken = async (
+  requestAccessToken?: string,
+): Promise<string> => {
+  const authState = store.getState().auth;
+  const sharedTokens = readRefreshedAuthTokens(authState.access_token);
+
+  if (
+    sharedTokens &&
+    requestAccessToken &&
+    sharedTokens.access_token !== requestAccessToken
+  ) {
+    store.dispatch(
+      refreshToken({
+        access_token: sharedTokens.access_token,
+        refresh_token: sharedTokens.refresh_token,
+      }),
+    );
+    return sharedTokens.access_token;
+  }
+
+  const refreshTokenValue = authState.refresh_token;
 
   if (!refreshTokenValue) {
+    clearRefreshedAuthTokens();
     store.dispatch(authlogout());
     throw new Error("Refresh token is missing");
   }
@@ -81,6 +106,10 @@ const refreshAccessToken = async (): Promise<string> => {
       throw new Error(AUTH_STATE_CHANGED);
     }
 
+    saveRefreshedAuthTokens({
+      access_token: refreshResponse.data.access_token,
+      refresh_token: refreshResponse.data.refresh_token,
+    });
     store.dispatch(
       refreshToken({
         access_token: refreshResponse.data.access_token,
@@ -106,6 +135,7 @@ const refreshAccessToken = async (): Promise<string> => {
     if (status === 401 && sameAuthState) {
       // Refresh tokens without session_id and revoked refresh tokens are no
       // longer usable. Clear them once and let the app route to login.
+      clearRefreshedAuthTokens();
       store.dispatch(authlogout());
     } else if (status === 503) {
       notifyAuthUnavailable();
@@ -120,9 +150,15 @@ const refreshAccessToken = async (): Promise<string> => {
   }
 };
 
-const getRefreshPromise = () => {
+const getRefreshPromise = (requestAccessToken?: string) => {
   if (!refreshPromise) {
-    refreshPromise = refreshAccessToken().finally(() => {
+    const refresh = () => refreshAccessToken(requestAccessToken);
+    const lockedRefresh =
+      typeof navigator !== "undefined" && "locks" in navigator
+        ? navigator.locks.request("ok-service-auth-refresh", refresh)
+        : refresh();
+
+    refreshPromise = lockedRefresh.finally(() => {
       refreshPromise = null;
     });
   }
@@ -168,6 +204,7 @@ apiClient.interceptors.response.use(
     }
 
     if (originalRequest._retry) {
+      clearRefreshedAuthTokens();
       store.dispatch(authlogout());
       return Promise.reject(error);
     }
@@ -175,6 +212,7 @@ apiClient.interceptors.response.use(
     const { access_token, refresh_token } = store.getState().auth;
 
     if (!refresh_token) {
+      clearRefreshedAuthTokens();
       store.dispatch(authlogout());
       return Promise.reject(error);
     }
@@ -191,7 +229,7 @@ apiClient.interceptors.response.use(
 
     try {
       originalRequest._retry = true;
-      await getRefreshPromise();
+      await getRefreshPromise(originalRequest._accessToken);
       return apiClient(originalRequest);
     } catch (refreshError) {
       return Promise.reject(refreshError);

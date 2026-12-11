@@ -35,7 +35,7 @@ import { dateFormat } from "../../utils/dateConverter";
 import "./object.less";
 const { Text } = Typography;
 
-export const Object = () => {
+const ObjectPage = () => {
   const { Content } = Layout;
   const routeParams = useParams();
   const navigate = useNavigate();
@@ -229,3 +229,5 @@ export const Object = () => {
     </>
   );
 };
+
+export { ObjectPage as Object };

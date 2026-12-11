@@ -9,9 +9,6 @@ import { useShiftReportsQuery } from "../../../../hooks/QueryActions/shift-repor
 import { fetchShiftReportDetails } from "../../../../api/shift-report-details.api";
 import { fetchShiftReportMaterials } from "../../../../api/shift-report-materials.api";
 import { generateObjectVolumeReport } from "../../../../api/object-volume-report.api";
-import { useMaterialsMap } from "../../../../queries/materials";
-import { fetchAllProjectMaterials } from "../../../../api/project-materials.api";
-import type { IProjectMaterialsList } from "../../../../interfaces/projectMaterials/IProjectMaterialsList";
 import type {
   IObjectVolumeReport,
   IObjectVolumeReportObject,
@@ -51,7 +48,6 @@ export const useDownloadObjectVolumeReport = ({
   const shiftReportsData = shiftReportsResponse?.shift_reports || [];
   const { projectsMap } = useProjectsMap();
   const { objectsMap } = useObjectsMap();
-  const { materialsMap } = useMaterialsMap();
   const createObjectVolumeReport =
     React.useCallback(async (): Promise<IObjectVolumeReport> => {
       const reportData: IObjectVolumeReport = {
@@ -84,12 +80,10 @@ export const useDownloadObjectVolumeReport = ({
 
       let details: IPopulatedShiftReportDetail[] = [];
       let materials: IShiftReportMaterialsList[] = [];
-      let projectMaterialsMap: Record<string, IProjectMaterialsList> = {};
 
       try {
         const detailsResponse = await fetchShiftReportDetails(params);
-        details = (detailsResponse.shift_report_details ||
-          []) as IPopulatedShiftReportDetail[];
+        details = detailsResponse.shift_report_details || [];
       } catch (error) {
         console.error("Ошибка при загрузке деталей отчетов:", error);
       }
@@ -99,20 +93,6 @@ export const useDownloadObjectVolumeReport = ({
         materials = materialsResponse.shift_report_materials || [];
       } catch (error) {
         console.error("Ошибка при загрузке материалов отчетов:", error);
-      }
-
-      try {
-        const projectMaterials = await fetchAllProjectMaterials();
-        projectMaterialsMap = projectMaterials.reduce<
-          Record<string, IProjectMaterialsList>
-        >((map, projectMaterial) => {
-          if (projectMaterial.project_material_id) {
-            map[projectMaterial.project_material_id] = projectMaterial;
-          }
-          return map;
-        }, {});
-      } catch (error) {
-        console.error("Ошибка при загрузке материалов спецификаций:", error);
       }
 
       if (details.length === 0 && materials.length === 0) {
@@ -242,13 +222,10 @@ export const useDownloadObjectVolumeReport = ({
         }
 
         for (const material of reportMaterials) {
-          const projectMaterial =
-            projectMaterialsMap[material.project_material];
           const materialName =
-            projectMaterial?.project_material_name ||
-            (projectMaterial
-              ? materialsMap[projectMaterial.material]?.name
-              : undefined) ||
+            material.project_material_info?.project_material_name ||
+            material.project_material_info?.material_info?.name ||
+            material.project_material_info?.material ||
             "Неизвестный материал";
           let materialDetail = accumulator.material.get(materialName);
 
@@ -295,7 +272,6 @@ export const useDownloadObjectVolumeReport = ({
       currentFilters?.date_to,
       currentFilters?.projects,
       currentFilters?.users,
-      materialsMap,
       objectsMap,
       projectsMap,
       shiftReportsData,

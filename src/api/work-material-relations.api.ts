@@ -5,7 +5,11 @@ import type { IWorkMaterialRelationsList } from "../interfaces/workMaterialRelat
 export interface EditableWorkMaterialRelationPayload
   extends Omit<
     IWorkMaterialRelation,
-    "work_material_relation_id" | "created_at" | "created_by"
+    | "work_material_relation_id"
+    | "work_info"
+    | "material_info"
+    | "created_at"
+    | "created_by"
   > {}
 
 export const fetchWorkMaterialRelations = async (

@@ -19,6 +19,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
 import { isMobile } from "../../utils/isMobile";
 import { formatNumber } from "../../utils/formatNumber";
+import { getApiErrorMessage } from "../../utils/getApiErrorMessage";
 import { EditableProjectDialog } from "../../components/ActionDialogs/EditableProjectDialog/EditableProjectDialog";
 import { DeleteProjectDialog } from "../../components/ActionDialogs/DeleteProjectDialog";
 import type { IProjectWorksListColumn } from "../../interfaces/projectWorks/IProjectWorksList";
@@ -31,7 +32,6 @@ import { ImportProjectWorks } from "./ImportProjectWorks";
 import { ImportProjectSpecification } from "./ImportProjectSpecification";
 import { EditableProjectWorkDialog } from "./EditableProjectWorkDialog";
 import { ProjectMaterialsTable } from "./ProjectMaterialsTable";
-import { useWorksMap } from "../../queries/works";
 import {
   useDeleteProjectMutation,
   useProjectQuery,
@@ -94,8 +94,6 @@ export const Project = () => {
   const isProjectLoading = isProjectPending || isProjectFetching;
   const projectWorksLoading = isProjectWorksPending || isProjectWorksFetching;
   const projectWorksList = projectWorks ?? [];
-  const { worksMap } = useWorksMap();
-
   const projectWorksData: IProjectWorksListColumn[] = React.useMemo(
     () =>
       projectWorksList.map((doc) => ({
@@ -126,20 +124,20 @@ export const Project = () => {
   );
 
   const workOptions = React.useMemo(() => {
-    return Object.values(worksMap)
-      .map((work) =>
-        work?.work_id
-          ? {
-              label: work.name,
-              value: work.work_id,
-            }
-          : null,
-      )
-      .filter(
-        (option): option is { label: string; value: string } =>
-          option !== null && option.value !== "",
-      );
-  }, [worksMap]);
+    const worksById = new Map<string, string>();
+
+    projectWorksData.forEach((projectWork) => {
+      const workInfo = projectWork.work_info;
+      if (workInfo?.id && !worksById.has(workInfo.id)) {
+        worksById.set(workInfo.id, workInfo.name);
+      }
+    });
+
+    return Array.from(worksById, ([value, label]) => ({ value, label })).sort(
+      (a, b) =>
+        a.label.localeCompare(b.label, undefined, { sensitivity: "base" }),
+    );
+  }, [projectWorksData]);
 
   const filteredProjectWorksData: IProjectWorksListColumn[] =
     React.useMemo(() => {
@@ -147,9 +145,7 @@ export const Project = () => {
 
       const filtered = projectWorksData.filter((item) => {
         const name = item.project_work_name?.toLowerCase() ?? "";
-        const workName = item.work
-          ? worksMap[item.work]?.name?.toLowerCase() ?? ""
-          : "";
+        const workName = item.work_info?.name?.toLowerCase() ?? "";
         const matchesSearch = searchValue
           ? name.includes(searchValue) || workName.includes(searchValue)
           : true;
@@ -184,7 +180,7 @@ export const Project = () => {
             );
         }
       });
-    }, [projectWorksData, projectWorksFilters, worksMap]);
+    }, [projectWorksData, projectWorksFilters]);
 
   const isAdmin = currentRole === RoleId.ADMIN;
   const canViewPayrollPlan = isAdmin || currentRole === RoleId.MANAGER;
@@ -336,10 +332,13 @@ export const Project = () => {
           duration: 2,
         });
       } catch (error) {
-        const description =
-          error instanceof Error
-            ? error.message
-            : "Не удалось удалить работу спецификации";
+        const errorMessage = getApiErrorMessage(
+          error,
+          "Не удалось удалить работу спецификации",
+        );
+        const description = /project material.*linked to it/i.test(errorMessage)
+          ? "Сначала отвяжите материалы от работы"
+          : errorMessage;
         notificationApi?.error({
           message: "Ошибка",
           description,
@@ -443,10 +442,8 @@ export const Project = () => {
       title: "Работа",
       dataIndex: "work",
       key: "work",
-      render: (value: string) => {
-        const work = worksMap[value];
-        return work?.name || value;
-      },
+      render: (value: string, record: IProjectWorksListColumn) =>
+        record.work_info?.name ?? value,
     },
     {
       title: "Цена",

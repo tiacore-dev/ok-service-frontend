@@ -6,6 +6,7 @@ export interface IAllowance {
   type: AllowanceType;
   value: number;
   is_active: boolean;
+  is_default: boolean;
   created_at?: number;
   created_by?: string;
 }
@@ -24,6 +25,7 @@ export interface AllowancePayload {
   type: AllowanceType;
   value: number;
   is_active?: boolean;
+  is_default?: boolean;
 }
 
 export interface IEmployeeAllowance {

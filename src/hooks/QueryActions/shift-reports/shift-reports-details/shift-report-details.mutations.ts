@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { notification } from "antd";
-import { IShiftReportDetail } from "../../../../interfaces/shiftReportDetails/IShiftReportDetail";
+import type { EditableShiftReportDetailPayload } from "../../../../interfaces/shiftReportDetails/IShiftReportDetail";
 import {
   createShiftReportDetailApi,
   deleteShiftReportDetailApi,
@@ -10,10 +10,7 @@ import {
 import { objectStatsKeys } from "../../../../queries/objectStats";
 import { getShiftDetailSaveError } from "../../../../utils/shiftWorkAvailability";
 
-export type EditableShiftReportDetail = Omit<
-  IShiftReportDetail,
-  "shift_report_detail_id"
->;
+export type EditableShiftReportDetail = EditableShiftReportDetailPayload;
 
 export const useCreateShiftReportDetailMutation = () => {
   const queryClient = useQueryClient();

@@ -99,9 +99,40 @@ export const EditableShiftReportDialog = (
   const { users } = useUsersMap();
   const { data: availableAllowances = [], isPending: allowancesPending } =
     useAllowancesQuery(
-      { is_active: true, project_id: data.project || undefined },
+      {
+        is_active: true,
+        available_for_project_id: data.project || undefined,
+      },
       { enabled: role !== RoleId.USER && Boolean(data.project) },
     );
+  const allowanceOptions = useMemo(() => {
+    const optionsById = new Map<string, { label: string; value: string }>();
+    availableAllowances.forEach((allowance) => {
+      const amountLabel =
+        allowance.type === "percentage"
+          ? `${allowance.value}%`
+          : `${allowance.value} ₽`;
+      optionsById.set(allowance.allowance_id, {
+        label: `${allowance.name} (${amountLabel})`,
+        value: allowance.allowance_id,
+      });
+    });
+
+    if (shiftReport?.project === data.project) {
+      (shiftReport.allowances ?? []).forEach((allowance) => {
+        const amountLabel =
+          allowance.type === "percentage"
+            ? `${allowance.value}%`
+            : `${allowance.value} ₽`;
+        optionsById.set(allowance.allowance_id, {
+          label: `${allowance.name} (${amountLabel}${allowance.source === "automatic" ? ", автоматически" : ""})`,
+          value: allowance.allowance_id,
+        });
+      });
+    }
+
+    return Array.from(optionsById.values());
+  }, [availableAllowances, data.project, shiftReport]);
   const userMap = users
     .filter((user) => user.role === RoleId.USER || user.user_id === userId)
     .map((el) => ({
@@ -160,12 +191,12 @@ export const EditableShiftReportDialog = (
   }, []);
 
   React.useEffect(() => {
-    if (filteredProjectMapData.length === 1) {
+    if (!shiftReport && !data.project && filteredProjectMapData.length === 1) {
       dispatch(
         editShiftReportAction.setProject(filteredProjectMapData[0].project_id),
       );
     }
-  }, [filteredProjectMapData]);
+  }, [filteredProjectMapData, shiftReport, data.project, dispatch]);
 
   return (
     <ActionDialog
@@ -281,10 +312,7 @@ export const EditableShiftReportDialog = (
                     }
                     loading={allowancesPending}
                     disabled={sent || !data.project || allowancesPending}
-                    options={availableAllowances.map((allowance) => ({
-                      label: `${allowance.name} (${allowance.type === "percentage" ? `${allowance.value}%` : `${allowance.value} ₽`})`,
-                      value: allowance.allowance_id,
-                    }))}
+                    options={allowanceOptions}
                     placeholder={
                       data.project
                         ? "Выберите надбавки"

@@ -5,7 +5,10 @@ import type { IShiftReportMaterialsList } from "../interfaces/shiftReportMateria
 export interface EditableShiftReportMaterialPayload
   extends Omit<
     IShiftReportMaterial,
-    "shift_report_material_id" | "created_at" | "created_by"
+    | "shift_report_material_id"
+    | "project_material_info"
+    | "created_at"
+    | "created_by"
   > {}
 
 export const fetchShiftReportMaterials = async (

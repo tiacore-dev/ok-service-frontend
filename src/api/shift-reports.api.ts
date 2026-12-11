@@ -25,6 +25,27 @@ export interface CreateShiftReportsBulkResponse {
   shift_report_ids: string[];
 }
 
+export interface ImportShiftReportPayload {
+  shift_report: string;
+  items: Array<{
+    project_work: string;
+    quantity: number;
+    materials: Array<{
+      project_material: string;
+      quantity: number;
+    }>;
+  }>;
+}
+
+export interface ImportShiftReportResponse {
+  msg: string;
+  shift_report_id: string;
+  items: Array<{
+    shift_report_detail_id: string;
+    shift_report_material_ids: string[];
+  }>;
+}
+
 export interface ShiftReportCoordinates {
   ltd: number;
   lng: number;
@@ -96,6 +117,19 @@ export const createShiftReportsBulk = async (
 ): Promise<CreateShiftReportsBulkResponse> => {
   const { data } = await apiClient.post<CreateShiftReportsBulkResponse>(
     "/shift_reports/add-bulk",
+    payload,
+    { headers: { "Idempotency-Key": idempotencyKey } },
+  );
+
+  return data;
+};
+
+export const importShiftReportWorks = async (
+  payload: ImportShiftReportPayload,
+  idempotencyKey: string,
+): Promise<ImportShiftReportResponse> => {
+  const { data } = await apiClient.post<ImportShiftReportResponse>(
+    "/shift_reports/import",
     payload,
     { headers: { "Idempotency-Key": idempotencyKey } },
   );

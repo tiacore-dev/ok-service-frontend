@@ -24,6 +24,11 @@ export const projectMaterialsKeys = {
   ...baseProjectMaterialsKeys,
   listByProject: (projectId?: string) =>
     baseProjectMaterialsKeys.list({ project: projectId ?? "all" }),
+  listByProjectWork: (projectId?: string, projectWorkId?: string) =>
+    baseProjectMaterialsKeys.list({
+      project: projectId ?? "all",
+      projectWork: projectWorkId ?? "none",
+    }),
 };
 
 type ProjectMaterialsQueryOptions<TData> = Omit<
@@ -41,6 +46,26 @@ export const useProjectMaterialsQuery = <TData = IProjectMaterialsList[]>(
       fetchAllProjectMaterials(projectId ? { project: projectId } : {}),
     ...options,
   });
+
+export const useProjectWorkMaterialsQuery = (
+  projectId: string | undefined,
+  projectWorkId: string | undefined,
+  options?: ProjectMaterialsQueryOptions<IProjectMaterialsList[]>,
+): UseQueryResult<IProjectMaterialsList[], Error> => {
+  const enabled =
+    Boolean(projectId && projectWorkId) && (options?.enabled ?? true);
+
+  return useQuery({
+    queryKey: projectMaterialsKeys.listByProjectWork(projectId, projectWorkId),
+    queryFn: () =>
+      fetchAllProjectMaterials({
+        project: projectId!,
+        project_work: projectWorkId!,
+      }),
+    ...(options ?? {}),
+    enabled,
+  });
+};
 
 export const useCreateProjectMaterialMutation = (): UseMutationResult<
   IProjectMaterial,

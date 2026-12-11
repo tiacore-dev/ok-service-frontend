@@ -19,7 +19,11 @@ import { notification } from "antd";
 
 export const allowancesKeys = createQueryKeys("allowances");
 export const useAllowancesQuery = (
-  params: { is_active?: boolean; project_id?: string } = {},
+  params: {
+    is_active?: boolean;
+    project_id?: string;
+    available_for_project_id?: string;
+  } = {},
   options: { enabled?: boolean } = {},
 ) =>
   useQuery({

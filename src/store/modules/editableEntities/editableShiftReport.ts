@@ -50,7 +50,6 @@ const setShiftReportData = (
   state.allowance_ids =
     ("allowances" in shiftReportData
       ? shiftReportData.allowances
-          ?.filter((allowance) => allowance.source !== "automatic")
           .map((allowance) => allowance.allowance_id)
       : undefined) ?? [];
   state.sent = false;
@@ -97,6 +96,9 @@ const editableShiftReportSlice = createSlice({
       state: IEditableShiftReportState,
       action: { payload: string },
     ) => {
+      if (state.project === action.payload) {
+        return;
+      }
       state.project = action.payload;
       state.allowance_ids = [];
     },

@@ -24,11 +24,14 @@ import {
   useSoftDeleteShiftReportMutation,
 } from "../../hooks/QueryActions/shift-reports/shift-reports.mutations";
 import {
-  useCreateShiftReportDetailMutation,
   useDeleteShiftReportDetailMutation,
   useEditShiftReportDetailMutation,
 } from "../../hooks/QueryActions/shift-reports/shift-reports-details/shift-report-details.mutations";
-import { EditableShiftReportDetailDialog } from "./EditableShiftReportDetailDialog";
+import { useImportShiftReportMutation } from "../../hooks/QueryActions/shift-reports/shift-report-import.mutations";
+import {
+  EditableShiftReportDetailDialog,
+  type SubmittedShiftReportDetail,
+} from "./EditableShiftReportDetailDialog";
 import { useObjectsMap } from "../../queries/objects";
 import { useProjectsMap, useProjectStatQuery } from "../../queries/projects";
 import { useProjectWorksMap } from "../../queries/projectWorks";
@@ -82,7 +85,7 @@ export const ShiftReport = () => {
   const { mutate: restoreReportMutation } = useRestoreShiftReportMutation();
   const { mutate: hardDeleteReportMutation } =
     useHardDeleteShiftReportMutation();
-  const { mutateAsync: createDetail } = useCreateShiftReportDetailMutation();
+  const { mutateAsync: importShiftReport } = useImportShiftReportMutation();
   const { mutateAsync: editDetail } = useEditShiftReportDetailMutation();
   const { mutate: deleteDetail } = useDeleteShiftReportDetailMutation();
 
@@ -91,6 +94,8 @@ export const ShiftReport = () => {
   const [currentRecord, setCurrentRecord] =
     React.useState<IShiftReportDetailsListColumn | null>(null);
   const [loading, setLoading] = React.useState(false);
+  const saveInProgressRef = React.useRef(false);
+  const importIdempotencyKeyRef = React.useRef<string>();
   const [saveError, setSaveError] = React.useState<string>();
   const [serverBlockedWorkIds, setServerBlockedWorkIds] = React.useState<
     Set<string>
@@ -396,12 +401,14 @@ export const ShiftReport = () => {
   }, []);
 
   const handleSave = React.useCallback(
-    async (values: any) => {
+    async (values: SubmittedShiftReportDetail) => {
       const validationError = validateSelection(values);
       if (validationError) {
         setSaveError(validationError);
         return;
       }
+      if (saveInProgressRef.current) return;
+      saveInProgressRef.current = true;
       try {
         setLoading(true);
         setSaveError(undefined);
@@ -411,21 +418,35 @@ export const ShiftReport = () => {
           if (!projectWork) {
             throw new Error("Работа спецификации не найдена");
           }
-          const row = {
-            ...values,
-            work: projectWork.work,
-            quantity: Number(values.quantity),
-            shift_report: shiftReportData.shift_report_id,
-          };
-
           if (currentRecord) {
+            const row = {
+              project_work: values.project_work,
+              work: projectWork.work,
+              quantity: Number(values.quantity),
+              shift_report: shiftReportData.shift_report_id,
+            };
             await editDetail({
               id: currentRecord.shift_report_detail_id,
               data: row,
             });
           } else {
-            await createDetail(row);
+            await importShiftReport({
+              payload: {
+                shift_report: shiftReportData.shift_report_id,
+                items: [
+                  {
+                    project_work: values.project_work,
+                    quantity: Number(values.quantity),
+                    materials: values.materials,
+                  },
+                ],
+              },
+              projectId: shiftReportData.project,
+              idempotencyKey: (importIdempotencyKeyRef.current ??=
+                crypto.randomUUID()),
+            });
           }
+          importIdempotencyKeyRef.current = undefined;
           setModalVisible(false);
           setCurrentRecord(null);
         }
@@ -440,13 +461,14 @@ export const ShiftReport = () => {
           );
         }
       } finally {
+        saveInProgressRef.current = false;
         setLoading(false);
       }
     },
     [
-      createDetail,
       currentRecord,
       editDetail,
+      importShiftReport,
       projectWorksMap,
       shiftReportData,
       validateSelection,
@@ -763,6 +785,7 @@ export const ShiftReport = () => {
         <ShiftReportMaterialsTable
           shiftReportId={shiftReportData.shift_report_id}
           projectId={shiftReportData.project}
+          shiftReportDetails={shiftReportDetails}
           canManage={canEdit}
           showCheck={currentRole !== RoleId.USER && !isSigned}
           materialStats={projectStat?.material_stats}
@@ -787,6 +810,7 @@ export const ShiftReport = () => {
 
         <EditableShiftReportDetailDialog
           visible={modalVisible}
+          projectId={shiftReportData.project}
           onCancel={() => setModalVisible(false)}
           onSave={handleSave}
           initialValues={detailDialogInitialValues}
@@ -795,7 +819,10 @@ export const ShiftReport = () => {
           optionsLoading={optionsLoading}
           optionsError={optionsError}
           saveError={saveError}
-          onValuesChange={() => setSaveError(undefined)}
+          onValuesChange={() => {
+            setSaveError(undefined);
+            importIdempotencyKeyRef.current = undefined;
+          }}
           validateSelection={validateSelection}
         />
       </Content>

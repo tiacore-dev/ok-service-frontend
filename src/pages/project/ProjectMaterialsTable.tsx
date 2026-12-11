@@ -24,7 +24,7 @@ import {
   useUpdateProjectMaterialMutation,
 } from "../../queries/projectMaterials";
 import { useMaterialsMap } from "../../queries/materials";
-import { useProjectWorksMap } from "../../queries/projectWorks";
+import { useProjectWorksQuery } from "../../queries/projectWorks";
 import { NotificationContext } from "../../contexts/NotificationContext";
 import { selectFilterHandler } from "../../utils/selectFilterHandler";
 import { formatNumber } from "../../utils/formatNumber";
@@ -44,6 +44,7 @@ export const ProjectMaterialsTable = ({
     project_material_name: string;
     quantity: number;
     price: number;
+    project_work?: string | null;
   }>();
   const [modalOpen, setModalOpen] = React.useState(false);
   const [saving, setSaving] = React.useState(false);
@@ -57,9 +58,18 @@ export const ProjectMaterialsTable = ({
     isFetching,
   } = useProjectMaterialsQuery(projectId, { enabled: Boolean(projectId) });
   const { materials, materialsMap } = useMaterialsMap();
-  const { projectWorksMap } = useProjectWorksMap(projectId, {
+  const projectWorksQuery = useProjectWorksQuery(projectId, {
     enabled: Boolean(projectId),
   });
+  const projectWorkOptions = React.useMemo(
+    () =>
+      (projectWorksQuery.data ?? []).flatMap((work) =>
+        work.project_work_id
+          ? [{ label: work.project_work_name, value: work.project_work_id }]
+          : [],
+      ),
+    [projectWorksQuery.data],
+  );
   const createProjectMaterialMutation = useCreateProjectMaterialMutation();
   const updateProjectMaterialMutation = useUpdateProjectMaterialMutation();
   const deleteProjectMaterialMutation = useDeleteProjectMaterialMutation();
@@ -119,6 +129,10 @@ export const ProjectMaterialsTable = ({
       project_material_name: record.project_material_name,
       quantity: Number(record.quantity ?? 0),
       price: Number(record.price ?? 0),
+      project_work:
+        record.project_work ??
+        record.project_work_info?.project_work_id ??
+        null,
     });
     setModalOpen(true);
   };
@@ -131,6 +145,7 @@ export const ProjectMaterialsTable = ({
 
   const save = async () => {
     try {
+      const projectWorkWasTouched = form.isFieldTouched("project_work");
       const rowData = await form.validateFields();
       if (!projectId) {
         throw new Error("Не удалось определить спецификацию");
@@ -144,16 +159,19 @@ export const ProjectMaterialsTable = ({
         if (!editingRecord.project_material_id) {
           throw new Error("Не удалось определить запись");
         }
+        const payload = {
+          project: projectId,
+          material: rowData.material,
+          project_material_name: rowData.project_material_name,
+          quantity: Number(rowData.quantity),
+          price: Number(rowData.price),
+          ...(projectWorkWasTouched
+            ? { project_work: rowData.project_work ?? null }
+            : {}),
+        };
         await updateProjectMaterialMutation.mutateAsync({
           projectMaterialId: editingRecord.project_material_id,
-          payload: {
-            project: projectId,
-            material: rowData.material,
-            project_material_name: rowData.project_material_name,
-            quantity: Number(rowData.quantity),
-            price: Number(rowData.price),
-            project_work: editingRecord.project_work ?? null,
-          },
+          payload,
         });
         notificationApi?.success({
           message: "Успешно",
@@ -168,7 +186,7 @@ export const ProjectMaterialsTable = ({
           project_material_name: rowData.project_material_name,
           quantity: Number(rowData.quantity),
           price: Number(rowData.price),
-          project_work: null,
+          project_work: rowData.project_work ?? null,
         });
         notificationApi?.success({
           message: "Успешно",
@@ -224,7 +242,8 @@ export const ProjectMaterialsTable = ({
       title: "Материал",
       dataIndex: "material",
       key: "material",
-      render: (value: string) => materialsMap[value]?.name ?? value,
+      render: (value: string, record: IProjectMaterialsListColumn) =>
+        record.material_info?.name ?? materialsMap[value]?.name ?? value,
     },
     {
       title: "Наименование в спецификации",
@@ -265,12 +284,11 @@ export const ProjectMaterialsTable = ({
       title: "Работа",
       dataIndex: "project_work",
       key: "project_work",
-      render: (value: string | null) => {
+      render: (value: string | null, record: IProjectMaterialsListColumn) => {
         if (!value) {
           return "-";
         }
-        const projectWork = projectWorksMap[value];
-        return projectWork?.project_work_name ?? "—";
+        return record.project_work_info?.project_work_name ?? "—";
       },
     },
     {
@@ -361,6 +379,27 @@ export const ProjectMaterialsTable = ({
               showSearch
               filterOption={selectFilterHandler}
               options={selectableMaterialsOptions}
+            />
+          </Form.Item>
+          <Form.Item
+            label="Работа"
+            name="project_work"
+            extra={
+              projectWorksQuery.isError
+                ? "Не удалось загрузить работы спецификации"
+                : undefined
+            }
+          >
+            <Select
+              allowClear
+              showSearch
+              placeholder="Не выбрана"
+              filterOption={selectFilterHandler}
+              options={projectWorkOptions}
+              loading={
+                projectWorksQuery.isPending || projectWorksQuery.isFetching
+              }
+              disabled={projectWorksQuery.isError}
             />
           </Form.Item>
           <Form.Item

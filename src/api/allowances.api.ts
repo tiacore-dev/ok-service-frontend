@@ -11,6 +11,7 @@ export const fetchAllowances = async (
   params: {
     is_active?: boolean;
     project_id?: string;
+    available_for_project_id?: string;
   } = {},
 ): Promise<IAllowance[]> => {
   const { data } = await apiClient.get<{ allowances: IAllowance[] }>(

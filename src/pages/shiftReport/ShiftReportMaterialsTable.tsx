@@ -16,15 +16,14 @@ import {
 } from "@ant-design/icons";
 import { isMobile } from "../../utils/isMobile";
 import type { IShiftReportMaterialsListColumn } from "../../interfaces/shiftReportMaterials/IShiftReportMaterialsList";
+import type { IShiftReportDetailsList } from "../../interfaces/shiftReportDetails/IShiftReportDetailsList";
 import {
   useCreateShiftReportMaterialMutation,
   useDeleteShiftReportMaterialMutation,
   useEditShiftReportMaterialMutation,
 } from "../../hooks/QueryActions/shift-reports/shift-reports-materials/shift-report-materials.mutations";
 import { useShiftReportMaterialsQuery } from "../../hooks/QueryActions/shift-reports/shift-reports-materials/shift-report-materials.query";
-import { useMaterialsMap } from "../../queries/materials";
 import { useProjectMaterialsQuery } from "../../queries/projectMaterials";
-import { useProjectWorksMap } from "../../queries/projectWorks";
 import { NotificationContext } from "../../contexts/NotificationContext";
 import { selectFilterHandler } from "../../utils/selectFilterHandler";
 import "./ShiftReportMaterialsTable.less";
@@ -36,6 +35,7 @@ interface ShiftReportMaterialsTableProps {
   canManage: boolean;
   showCheck: boolean;
   materialStats?: Record<string, IProjectMaterialStat>;
+  shiftReportDetails: IShiftReportDetailsList[];
 }
 
 export const ShiftReportMaterialsTable = ({
@@ -44,10 +44,12 @@ export const ShiftReportMaterialsTable = ({
   canManage,
   showCheck,
   materialStats,
+  shiftReportDetails,
 }: ShiftReportMaterialsTableProps) => {
   const [form] = Form.useForm<{
     project_material: string;
     quantity: number;
+    shift_report_detail?: string;
   }>();
   const [modalOpen, setModalOpen] = React.useState(false);
   const [saving, setSaving] = React.useState(false);
@@ -57,12 +59,8 @@ export const ShiftReportMaterialsTable = ({
 
   const { data: shiftReportMaterials = [], isLoading } =
     useShiftReportMaterialsQuery(shiftReportId);
-  const { materialsMap } = useMaterialsMap();
   const { data: projectMaterials = [], isPending: isProjectMaterialsPending } =
     useProjectMaterialsQuery(projectId, { enabled: Boolean(projectId) });
-  const { projectWorksMap } = useProjectWorksMap(projectId, {
-    enabled: Boolean(projectId),
-  });
   const createShiftReportMaterialMutation =
     useCreateShiftReportMaterialMutation();
   const editShiftReportMaterialMutation = useEditShiftReportMaterialMutation();
@@ -97,7 +95,9 @@ export const ShiftReportMaterialsTable = ({
   const reportQuantityByMaterial = React.useMemo(
     () =>
       shiftReportMaterials.reduce<Record<string, number>>((quantities, row) => {
-        const materialId = projectMaterialsMap[row.project_material]?.material;
+        const materialId =
+          row.project_material_info?.material ??
+          projectMaterialsMap[row.project_material]?.material;
         if (materialId) {
           quantities[materialId] =
             (quantities[materialId] ?? 0) + Number(row.quantity);
@@ -114,10 +114,38 @@ export const ShiftReportMaterialsTable = ({
           Boolean(projectMaterial.project_material_id),
         )
         .map((projectMaterial) => ({
-          label: `${projectMaterial.project_material_name ?? "Без наименования"} — ${materialsMap[projectMaterial.material]?.name ?? projectMaterial.material}`,
+          label: `${projectMaterial.project_material_name ?? "Без наименования"} — ${projectMaterial.material_info?.name ?? projectMaterial.material}`,
           value: projectMaterial.project_material_id as string,
         })),
-    [materialsMap, projectMaterials],
+    [projectMaterials],
+  );
+
+  const shiftReportDetailOptions = React.useMemo(
+    () =>
+      shiftReportDetails
+        .filter((detail) => Boolean(detail.shift_report_detail_id))
+        .map((detail) => {
+          const workName = detail.project_work?.name ?? "Работа без названия";
+          return {
+            label: `${workName} — ${detail.quantity}`,
+            value: detail.shift_report_detail_id!,
+          };
+        }),
+    [shiftReportDetails],
+  );
+
+  const shiftReportDetailsMap = React.useMemo(
+    () =>
+      shiftReportDetails.reduce<Record<string, IShiftReportDetailsList>>(
+        (map, detail) => {
+          if (detail.shift_report_detail_id) {
+            map[detail.shift_report_detail_id] = detail;
+          }
+          return map;
+        },
+        {},
+      ),
+    [shiftReportDetails],
   );
 
   const openCreateModal = () => {
@@ -132,6 +160,7 @@ export const ShiftReportMaterialsTable = ({
     form.setFieldsValue({
       project_material: record.project_material,
       quantity: Number(record.quantity ?? 0),
+      shift_report_detail: record.shift_report_detail ?? undefined,
     });
     setModalOpen(true);
   };
@@ -163,7 +192,7 @@ export const ShiftReportMaterialsTable = ({
             shift_report: shiftReportId,
             project_material: rowData.project_material,
             quantity: Number(rowData.quantity),
-            shift_report_detail: editingRecord.shift_report_detail ?? null,
+            shift_report_detail: rowData.shift_report_detail ?? null,
           },
         });
         notificationApi?.success({
@@ -177,7 +206,7 @@ export const ShiftReportMaterialsTable = ({
           shift_report: shiftReportId,
           project_material: rowData.project_material,
           quantity: Number(rowData.quantity),
-          shift_report_detail: null,
+          shift_report_detail: rowData.shift_report_detail ?? null,
         });
         notificationApi?.success({
           message: "Успешно",
@@ -230,10 +259,18 @@ export const ShiftReportMaterialsTable = ({
     }
   };
 
-  const renderProjectWork = (projectMaterialId: string) => {
-    const projectWorkId = projectMaterialsMap[projectMaterialId]?.project_work;
+  const renderProjectWork = (record: IShiftReportMaterialsListColumn) => {
+    const shiftReportWorkName = record.shift_report_detail
+      ? shiftReportDetailsMap[record.shift_report_detail]?.project_work?.name
+      : undefined;
+    if (shiftReportWorkName) return shiftReportWorkName;
+
+    const projectWorkId =
+      record.project_material_info?.project_work ??
+      projectMaterialsMap[record.project_material]?.project_work;
     return projectWorkId
-      ? projectWorksMap[projectWorkId]?.project_work_name ?? "—"
+      ? projectMaterialsMap[record.project_material]?.project_work_info
+          ?.project_work_name ?? "—"
       : "—";
   };
 
@@ -242,20 +279,30 @@ export const ShiftReportMaterialsTable = ({
       title: "Материал",
       dataIndex: "project_material",
       key: "project_material",
-      render: (projectMaterialId: string) => {
+      render: (
+        projectMaterialId: string,
+        record: IShiftReportMaterialsListColumn,
+      ) => {
         const projectMaterial = projectMaterialsMap[projectMaterialId];
-        return projectMaterial
-          ? materialsMap[projectMaterial.material]?.name ??
-              projectMaterial.material
-          : "—";
+        return (
+          record.project_material_info?.material_info?.name ??
+          (projectMaterial
+            ? projectMaterial.material_info?.name ?? projectMaterial.material
+            : record.project_material_info?.material ?? "—")
+        );
       },
     },
     {
       title: "Наименование в спецификации",
       dataIndex: "project_material",
       key: "project_material_name",
-      render: (projectMaterialId: string) =>
-        projectMaterialsMap[projectMaterialId]?.project_material_name ?? "—",
+      render: (
+        projectMaterialId: string,
+        record: IShiftReportMaterialsListColumn,
+      ) =>
+        record.project_material_info?.project_material_name ??
+        projectMaterialsMap[projectMaterialId]?.project_material_name ??
+        "—",
     },
     {
       title: "Количество",
@@ -266,7 +313,8 @@ export const ShiftReportMaterialsTable = ({
       title: "Работа",
       dataIndex: "project_material",
       key: "shift_report_detail",
-      render: renderProjectWork,
+      render: (_: string, record: IShiftReportMaterialsListColumn) =>
+        renderProjectWork(record),
     },
     {
       title: "Проверка",
@@ -274,6 +322,7 @@ export const ShiftReportMaterialsTable = ({
       hidden: !showCheck,
       render: (_: unknown, record: IShiftReportMaterialsListColumn) => {
         const materialId =
+          record.project_material_info?.material ??
           projectMaterialsMap[record.project_material]?.material;
         const stat = materialId ? materialStats?.[materialId] : undefined;
         if (!stat) return "—";
@@ -371,6 +420,15 @@ export const ShiftReportMaterialsTable = ({
               filterOption={selectFilterHandler}
               loading={isProjectMaterialsPending}
               options={projectMaterialsOptions}
+            />
+          </Form.Item>
+          <Form.Item label="Работа смены" name="shift_report_detail">
+            <Select
+              allowClear
+              showSearch
+              filterOption={selectFilterHandler}
+              options={shiftReportDetailOptions}
+              placeholder="Не привязывать к работе"
             />
           </Form.Item>
           <Form.Item

@@ -3,6 +3,7 @@ import type {
   EditableAcceptancePayload,
   IAcceptance,
   IAcceptanceStatusHistory,
+  EditableWorkAcceptanceRelationPayload,
   IWorkAcceptanceRelation,
   IWorkAcceptanceRelationBulkCreatePayload,
 } from "../interfaces/acceptances/IAcceptance";
@@ -77,7 +78,7 @@ export const fetchAcceptanceRelations = async (
 };
 
 export const createAcceptanceRelation = async (
-  payload: Omit<IWorkAcceptanceRelation, "id">,
+  payload: EditableWorkAcceptanceRelationPayload,
 ): Promise<void> => {
   await apiClient.post("/work-acceptance-relations/add", {
     ...payload,
@@ -87,7 +88,7 @@ export const createAcceptanceRelation = async (
 
 export const updateAcceptanceRelation = async (
   relationId: string,
-  payload: Omit<IWorkAcceptanceRelation, "id">,
+  payload: EditableWorkAcceptanceRelationPayload,
 ): Promise<void> => {
   await apiClient.patch(`/work-acceptance-relations/${relationId}/edit`, {
     ...payload,
