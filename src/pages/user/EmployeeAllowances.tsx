@@ -6,7 +6,6 @@ import {
   Empty,
   Form,
   Modal,
-  Popconfirm,
   Select,
   Space,
   Spin,
@@ -266,40 +265,9 @@ export const EmployeeAllowances = ({ userId }: EmployeeAllowancesProps) => {
 
     return (
       <div className="employee-allowances__actions">
-        <Button
-          type="link"
-          size="small"
-          className="employee-allowances__desktop-action"
-          icon={<EditOutlined />}
-          onClick={() => openEditModal(period)}
-        >
-          Изменить
-        </Button>
-        <Popconfirm
-          title="Отменить назначение надбавки?"
-          description="Новые смены больше не будут получать эту надбавку. Ранее созданные смены не изменятся."
-          okText="Отменить период"
-          cancelText="Назад"
-          onConfirm={() => handleCancelPeriod(period)}
-        >
-          <Button
-            type="link"
-            danger
-            size="small"
-            className="employee-allowances__desktop-action"
-            icon={<StopOutlined />}
-            loading={
-              cancelMutation.isPending &&
-              cancelMutation.variables?.employeeAllowanceId ===
-                period.employee_allowance_id
-            }
-          >
-            Отменить
-          </Button>
-        </Popconfirm>
         <Dropdown menu={{ items: menuItems }} trigger={["click"]}>
           <Button
-            className="employee-allowances__mobile-actions"
+            className="employee-allowances__actions-menu"
             aria-label={`Действия: ${period.allowance.name}`}
             icon={<MoreOutlined />}
           />

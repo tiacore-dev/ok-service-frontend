@@ -12,10 +12,12 @@ import {
 import {
   CaretRightOutlined,
   CheckOutlined,
+  FileExcelOutlined,
   ReloadOutlined,
 } from "@ant-design/icons";
 import type { ColumnsType } from "antd/es/table";
 import { Link } from "react-router-dom";
+import { TemplateExportButton } from "../../components/TemplateExport/TemplateExportButton";
 import type {
   IObjectProgressStats,
   IObjectWorkStats,
@@ -349,6 +351,14 @@ export const ObjectsProgress = () => {
               setSearch(value.trim());
               resetExpandedObjects();
             }}
+          />
+          <TemplateExportButton
+            templateType="work_progress"
+            title="Прогресс работ"
+            buttonText="Скачать Excel"
+            buttonIcon={<FileExcelOutlined />}
+            fixedFormat="source"
+            parameters={{ search: search || undefined }}
           />
           <Tooltip title="Обновить статистику">
             <Button
