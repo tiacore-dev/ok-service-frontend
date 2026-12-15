@@ -186,7 +186,9 @@ export const AppHeader = React.memo(({ isMobile }: { isMobile: boolean }) => {
             navigate("/shift-standards");
           },
         },
-        ...(role === RoleId.ADMIN
+        ...(role === RoleId.ADMIN ||
+        role === RoleId.MANAGER ||
+        role === RoleId.PROJECT_LEADER
           ? [
               {
                 key: "allowances",

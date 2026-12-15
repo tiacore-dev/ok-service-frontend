@@ -24,7 +24,13 @@ const formatAllowanceRate = (allowance: IAllowance) =>
     ? `${allowance.value}%`
     : `${allowance.value} ₽`;
 
-export const ProjectAllowances = ({ projectId }: { projectId: string }) => {
+export const ProjectAllowances = ({
+  projectId,
+  canManage,
+}: {
+  projectId: string;
+  canManage: boolean;
+}) => {
   const {
     data: activeAllowances = [],
     isPending: isCatalogPending,
@@ -119,7 +125,7 @@ export const ProjectAllowances = ({ projectId }: { projectId: string }) => {
         <Title level={4} className="project__section-title">
           Надбавки для смен
         </Title>
-        {!loading && !error && (
+        {canManage && !loading && !error && (
           <Button
             icon={
               configuredItems.length ? (

@@ -39,6 +39,11 @@ export const Allowances = () => {
   const { Content } = Layout;
   const role = useSelector(getCurrentRole);
   const isAdmin = role === RoleId.ADMIN;
+  const canCreate = [
+    RoleId.ADMIN,
+    RoleId.MANAGER,
+    RoleId.PROJECT_LEADER,
+  ].includes(role);
   const [form] = Form.useForm<AllowanceFormValues>();
   const { data = [], isPending, isError, error } = useAllowancesQuery();
   const createMutation = useCreateAllowanceMutation();
@@ -106,45 +111,49 @@ export const Allowances = () => {
       render: (active: boolean) =>
         active ? <Tag color="green">Активна</Tag> : <Tag>В архиве</Tag>,
     },
-    {
-      title: "Действия",
-      key: "actions",
-      width: 150,
-      render: (_: unknown, row: IAllowance) => (
-        <Space>
-          <Button
-            type="link"
-            icon={<EditTwoTone twoToneColor="#e40808" />}
-            onClick={() => openEdit(row)}
-          />
-          {row.is_active && (
-            <Popconfirm
-              title="Архивировать надбавку?"
-              description="Старые начисления сохранят исходные значения."
-              onConfirm={() =>
-                updateMutation.mutate({
-                  allowanceId: row.allowance_id,
-                  payload: { is_active: false },
-                })
-              }
-            >
-              <Button type="link" danger>
-                В архив
-              </Button>
-            </Popconfirm>
-          )}
-        </Space>
-      ),
-    },
+    ...(isAdmin
+      ? [
+          {
+            title: "Действия",
+            key: "actions",
+            width: 150,
+            render: (_: unknown, row: IAllowance) => (
+              <Space>
+                <Button
+                  type="link"
+                  icon={<EditTwoTone twoToneColor="#e40808" />}
+                  onClick={() => openEdit(row)}
+                />
+                {row.is_active && (
+                  <Popconfirm
+                    title="Архивировать надбавку?"
+                    description="Старые начисления сохранят исходные значения."
+                    onConfirm={() =>
+                      updateMutation.mutate({
+                        allowanceId: row.allowance_id,
+                        payload: { is_active: false },
+                      })
+                    }
+                  >
+                    <Button type="link" danger>
+                      В архив
+                    </Button>
+                  </Popconfirm>
+                )}
+              </Space>
+            ),
+          },
+        ]
+      : []),
   ];
   const filtered = data.filter((item) =>
     item.name.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase()),
   );
 
-  if (!isAdmin) {
+  if (!canCreate) {
     return (
       <Content>
-        <Alert type="error" message="Доступ только для администратора" />
+        <Alert type="error" message="Нет доступа к справочнику надбавок" />
       </Content>
     );
   }

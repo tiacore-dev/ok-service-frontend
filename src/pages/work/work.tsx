@@ -320,6 +320,9 @@ export const Work = () => {
           <WorkMaterialRelationsTable
             workId={workData.work_id}
             canManage={currentRole === RoleId.ADMIN}
+            canCreate={
+              currentRole === RoleId.ADMIN || currentRole === RoleId.MANAGER
+            }
           />
         </Content>
       ) : (

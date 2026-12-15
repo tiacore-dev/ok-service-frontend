@@ -767,7 +767,12 @@ export const Project = () => {
               canDelete={isAdmin}
             />
           )}
-          {isAdmin && <ProjectAllowances projectId={projectData.project_id} />}
+          {canManageProject && (
+            <ProjectAllowances
+              projectId={projectData.project_id}
+              canManage={canEdit}
+            />
+          )}
           {(isAdmin ||
             currentRole === RoleId.MANAGER ||
             (currentRole === RoleId.PROJECT_LEADER &&

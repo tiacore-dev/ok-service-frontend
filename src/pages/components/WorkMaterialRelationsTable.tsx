@@ -29,12 +29,14 @@ interface WorkMaterialRelationsTableProps {
   materialId?: string;
   workId?: string;
   canManage: boolean;
+  canCreate?: boolean;
 }
 
 export const WorkMaterialRelationsTable = ({
   materialId,
   workId,
   canManage,
+  canCreate = canManage,
 }: WorkMaterialRelationsTableProps) => {
   const [form] = Form.useForm<{
     work?: string;
@@ -267,7 +269,7 @@ export const WorkMaterialRelationsTable = ({
 
   return (
     <>
-      {canManage && (
+      {canCreate && (
         <Button
           onClick={openCreateModal}
           type="primary"
