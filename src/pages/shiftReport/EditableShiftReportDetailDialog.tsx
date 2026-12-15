@@ -4,15 +4,20 @@ import {
   Form,
   InputNumber,
   Modal,
-  Select,
   Space,
-  Spin,
   Table,
   Typography,
 } from "antd";
 import type { ColumnsType } from "antd/es/table";
 import { IShiftReportDetail } from "../../interfaces/shiftReportDetails/IShiftReportDetail";
 import type { IProjectMaterialsList } from "../../interfaces/projectMaterials/IProjectMaterialsList";
+import type { IProjectWorksList } from "../../interfaces/projectWorks/IProjectWorksList";
+import { AsyncSelect } from "../../components/AsyncSelect";
+import type {
+  AsyncSelectOption,
+  AsyncSelectPage,
+  AsyncSelectPageParams,
+} from "../../components/AsyncSelect";
 import { useProjectWorkMaterialsQuery } from "../../queries/projectMaterials";
 import "./EditableShiftReportDetailDialog.less";
 
@@ -37,12 +42,12 @@ interface EditableShiftReportDetailDialogProps {
   onCancel: () => void;
   onSave: (values: SubmittedShiftReportDetail) => void;
   initialValues?: Partial<IShiftReportDetail>;
-  projectWorksOptions: Array<{
-    label: string;
-    value: string;
-    disabled?: boolean;
-    title?: string;
-  }>;
+  projectWorksQueryKey: readonly unknown[];
+  fetchProjectWorksPage: (
+    params: AsyncSelectPageParams,
+  ) => Promise<AsyncSelectPage<IProjectWorksList>>;
+  getProjectWorkOption: (projectWork: IProjectWorksList) => AsyncSelectOption;
+  selectedProjectWorkOption?: AsyncSelectOption;
   loading?: boolean;
   optionsLoading?: boolean;
   optionsError?: string;
@@ -62,7 +67,10 @@ export const EditableShiftReportDetailDialog: React.FC<
   onCancel,
   onSave,
   initialValues,
-  projectWorksOptions,
+  projectWorksQueryKey,
+  fetchProjectWorksPage,
+  getProjectWorkOption,
+  selectedProjectWorkOption,
   loading = false,
   optionsLoading = false,
   optionsError,
@@ -136,9 +144,7 @@ export const EditableShiftReportDetailDialog: React.FC<
           minimumFractionDigits: 2,
           maximumFractionDigits: 2,
         });
-        return unit
-          ? `${formattedQuantity} ${unit}`
-          : formattedQuantity;
+        return unit ? `${formattedQuantity} ${unit}` : formattedQuantity;
       },
     },
     {
@@ -245,23 +251,16 @@ export const EditableShiftReportDetailDialog: React.FC<
             { required: true, message: "Пожалуйста, выберите наименование" },
           ]}
         >
-          <Select
-            options={projectWorksOptions}
-            showSearch
-            optionFilterProp="label"
+          <AsyncSelect<IProjectWorksList>
+            queryKey={projectWorksQueryKey}
+            fetchPage={fetchProjectWorksPage}
+            getOption={getProjectWorkOption}
+            selectedOptions={selectedProjectWorkOption}
+            pageSize={100}
             placeholder="Выберите наименование"
-            loading={optionsLoading}
-            aria-busy={optionsLoading}
-            notFoundContent={
-              optionsLoading ? (
-                <Space>
-                  <Spin size="small" />
-                  Загрузка работ…
-                </Space>
-              ) : (
-                optionsError ?? "Работы не найдены"
-              )
-            }
+            active={!optionsLoading && !optionsError}
+            disabled={optionsLoading || Boolean(optionsError)}
+            noResultsText={optionsError ?? "Работы не найдены"}
           />
         </Form.Item>
 

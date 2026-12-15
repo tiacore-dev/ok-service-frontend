@@ -22,6 +22,15 @@ export type MaterialsTreeRow =
       material: IMaterialsListColumn;
       categoryPath: string;
       children?: never;
+    }
+  | {
+      key: string;
+      name: string;
+      kind: "tree-status";
+      scope: "category" | "uncategorized";
+      categoryId?: string;
+      status: "loading" | "error" | "empty" | "more";
+      children?: never;
     };
 
 export interface MaterialCategoryTreeRow extends IMaterialCategory {
@@ -243,6 +252,47 @@ export const getMaterialCategoryDescendantIds = (
     pending.push(...(children.get(id) ?? []));
   }
   return descendants;
+};
+
+export const canMoveMaterialCategory = (
+  categories: IMaterialCategory[],
+  categoryId: string,
+  parentId: string | null,
+): boolean => {
+  const category = categories.find(
+    (item) => item.material_category_id === categoryId,
+  );
+  if (
+    !category ||
+    category.deleted ||
+    (category.parent_id ?? null) === parentId
+  ) {
+    return false;
+  }
+  if (parentId === null) return true;
+  const parent = categories.find(
+    (item) => item.material_category_id === parentId,
+  );
+  return Boolean(
+    parent &&
+      !parent.deleted &&
+      !getMaterialCategoryDescendantIds(categories, categoryId).has(parentId),
+  );
+};
+
+export const canMoveMaterial = (
+  categories: IMaterialCategory[],
+  material: IMaterialsListColumn,
+  categoryId: string | null,
+): boolean => {
+  if (!material.material_id || (material.category_id ?? null) === categoryId) {
+    return false;
+  }
+  if (categoryId === null) return Boolean(material.category_id);
+  const category = categories.find(
+    (item) => item.material_category_id === categoryId,
+  );
+  return Boolean(category && !category.deleted);
 };
 
 export const materialCategoryOptions = (

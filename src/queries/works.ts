@@ -1,7 +1,8 @@
-import { useMemo } from "react";
+import { useCallback, useMemo } from "react";
 import {
   useMutation,
   useQuery,
+  useQueries,
   useQueryClient,
   type UseMutationResult,
   type UseQueryOptions,
@@ -14,6 +15,9 @@ import {
   fetchWorks,
   updateWork,
   type EditableWorkPayload,
+  type WorksListParams,
+  type WorksRequestParams,
+  type WorksListResponse,
 } from "../api/works.api";
 import type { IWork } from "../interfaces/works/IWork";
 import type { IWorksList } from "../interfaces/works/IWorksList";
@@ -21,19 +25,81 @@ import { createQueryKeys } from "../queryKeys";
 
 export const worksKeys = createQueryKeys("works");
 
-type WorksQueryOptions<TData> = Omit<
-  UseQueryOptions<IWorksList[], Error, TData>,
-  "queryKey" | "queryFn"
->;
+export interface WorksQueryRequest {
+  params: WorksRequestParams;
+  enabled?: boolean;
+}
 
-export const useWorksQuery = <TData = IWorksList[]>(
-  options?: WorksQueryOptions<TData>,
-): UseQueryResult<TData, Error> =>
-  useQuery({
-    queryKey: worksKeys.list(),
-    queryFn: fetchWorks,
-    ...options,
+export const useWorksQuery = (requests: WorksQueryRequest[] = []) => {
+  const queryClient = useQueryClient();
+  const queries = useQueries({
+    queries: requests.map(({ params, enabled = true }) => ({
+      queryKey:
+        "unpaged" in params
+          ? worksKeys.list({ unpaged: true })
+          : worksKeys.list({ page: params }),
+      queryFn: () => fetchWorks(params),
+      enabled,
+      placeholderData: (previousData: WorksListResponse | undefined) =>
+        previousData,
+    })),
   });
+  const works = useMemo(
+    () => queries.flatMap((query) => query.data?.works ?? []),
+    [queries],
+  );
+  const worksMap = useMemo(
+    () =>
+      works.reduce<Record<string, IWorksList>>((result, work) => {
+        if (work.work_id) result[work.work_id] = work;
+        return result;
+      }, {}),
+    [works],
+  );
+  const fetchPage = useCallback(
+    async ({
+      search,
+      offset,
+      limit,
+    }: {
+      search: string;
+      offset: number;
+      limit: number;
+    }) => {
+      const params: WorksListParams = {
+        name: search,
+        offset,
+        limit,
+        deleted: false,
+        sort_by: "name",
+        sort_order: "asc",
+      };
+      const response = await queryClient.fetchQuery<WorksListResponse>({
+        queryKey: worksKeys.list({ page: params }),
+        queryFn: () => fetchWorks(params),
+      });
+      return { items: response.works, total: response.total };
+    },
+    [queryClient],
+  );
+  const firstError = queries.find((query) => query.isError)?.error ?? null;
+  const refetch = useCallback(
+    () => Promise.all(queries.map((query) => query.refetch())),
+    [queries],
+  );
+
+  return {
+    queries,
+    works,
+    worksMap,
+    fetchPage,
+    refetch,
+    isPending: queries.some((query) => query.isPending),
+    isFetching: queries.some((query) => query.isFetching),
+    isError: queries.some((query) => query.isError),
+    error: firstError,
+  };
+};
 
 type WorkQueryOptions<TData> = Omit<
   UseQueryOptions<IWork, Error, TData>,
@@ -52,27 +118,6 @@ export const useWorkQuery = <TData = IWork>(
     ...(options ?? {}),
     enabled,
   });
-};
-
-export const useWorksMap = (
-  options?: WorksQueryOptions<IWorksList[]>,
-): UseQueryResult<IWorksList[], Error> & {
-  works: IWorksList[];
-  worksMap: Record<string, IWork>;
-} => {
-  const query = useWorksQuery(options);
-  const works = query.data ?? [];
-
-  const worksMap = useMemo(() => {
-    return works.reduce<Record<string, IWork>>((acc, work) => {
-      if (work.work_id) {
-        acc[work.work_id] = work;
-      }
-      return acc;
-    }, {});
-  }, [works]);
-
-  return { ...query, works, worksMap };
 };
 
 export const useCreateWorkMutation = (): UseMutationResult<

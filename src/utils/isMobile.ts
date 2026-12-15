@@ -1,4 +1,6 @@
 export const isMobile = (): boolean => {
-  const pageWidth = document.documentElement.scrollWidth;
-  return pageWidth < 768;
+  return (
+    typeof window !== "undefined" &&
+    window.matchMedia("(max-width: 768px)").matches
+  );
 };

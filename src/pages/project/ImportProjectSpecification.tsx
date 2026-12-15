@@ -21,7 +21,7 @@ import type {
 } from "../../interfaces/projects/IProjectSpecificationImport";
 import { WorkTreeSelect } from "../../components/WorkTreeSelect/WorkTreeSelect";
 import { useWorkTreeSelectData } from "../../hooks/useWorkTreeSelectData";
-import { useMaterialsMap } from "../../queries/materials";
+import { useMaterialsQuery } from "../../queries/materials";
 import {
   useImportProjectWorksAndMaterialsMutation,
   useParseProjectSpecificationMutation,
@@ -67,7 +67,7 @@ export const ImportProjectSpecification: React.FC<
     Record<string, UnresolvedItemDraft>
   >({});
   const { selectData: workSelectData, worksMap } = useWorkTreeSelectData();
-  const { materials } = useMaterialsMap();
+  const { materials } = useMaterialsQuery([{ params: { unpaged: true } }]);
   const parseMutation = useParseProjectSpecificationMutation();
   const importMutation = useImportProjectWorksAndMaterialsMutation();
 

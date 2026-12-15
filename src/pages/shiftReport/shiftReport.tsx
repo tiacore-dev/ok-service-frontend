@@ -34,8 +34,12 @@ import {
 } from "./EditableShiftReportDetailDialog";
 import { useObjectsMap } from "../../queries/objects";
 import { useProjectsMap, useProjectStatQuery } from "../../queries/projects";
-import { useProjectWorksMap } from "../../queries/projectWorks";
-import { useWorksMap } from "../../queries/works";
+import {
+  projectWorksKeys,
+  useProjectWorksMap,
+  useProjectWorksSelectPageFetcher,
+} from "../../queries/projectWorks";
+import { useWorksQuery } from "../../queries/works";
 import { usePlacesQuery } from "../../queries/places";
 import { ShiftReportMaterialsTable } from "./ShiftReportMaterialsTable";
 import { ShiftReportHeader } from "./ShiftReportHeader";
@@ -57,6 +61,8 @@ import {
   getUnavailableShiftWorkIds,
 } from "../../utils/shiftWorkAvailability";
 import { formatNumber } from "../../utils/formatNumber";
+import type { AsyncSelectOption } from "../../components/AsyncSelect";
+import type { IProjectWorksList } from "../../interfaces/projectWorks/IProjectWorksList";
 
 export const ShiftReport = () => {
   const currentRole = useSelector(getCurrentRole);
@@ -122,7 +128,6 @@ export const ShiftReport = () => {
     { enabled: Boolean(shiftReportData?.project) },
   );
   const {
-    projectWorks,
     projectWorksMap,
     isPending: projectWorksPending,
     isFetching: projectWorksFetching,
@@ -130,13 +135,32 @@ export const ShiftReport = () => {
   } = useProjectWorksMap(shiftReportData?.project, {
     enabled: Boolean(shiftReportData?.project),
   });
-  const {
-    data: worksData,
-    worksMap,
-    isPending: worksPending,
-    isFetching: worksFetching,
-    isError: worksError,
-  } = useWorksMap();
+  const fetchProjectWorksPage = useProjectWorksSelectPageFetcher(
+    shiftReportData?.project ?? "",
+  );
+  const [worksPageCount, setWorksPageCount] = React.useState(1);
+  const worksQueries = useWorksQuery(
+    Array.from({ length: worksPageCount }, (_, pageIndex) => ({
+      params: {
+        offset: pageIndex * 500,
+        limit: 500,
+        sort_by: "work_id",
+        sort_order: "asc" as const,
+      },
+    })),
+  );
+  const worksData = worksQueries.works;
+  const worksMap = worksQueries.worksMap;
+  const worksPending = worksQueries.isPending;
+  const worksFetching = worksQueries.isFetching;
+  const worksError = worksQueries.isError;
+  const worksTotal = worksQueries.queries[0]?.data?.total ?? 0;
+  React.useEffect(() => {
+    const requiredPageCount = Math.max(1, Math.ceil(worksTotal / 500));
+    if (requiredPageCount !== worksPageCount) {
+      setWorksPageCount(requiredPageCount);
+    }
+  }, [worksPageCount, worksTotal]);
   const performerCategory = shiftReportData
     ? usersMap[shiftReportData.user]?.category
     : undefined;
@@ -251,30 +275,59 @@ export const ShiftReport = () => {
 
   const canSign = !isSigned && currentRole !== RoleId.USER;
 
-  const projectWorksData = React.useMemo(
-    () => projectWorks ?? [],
-    [projectWorks],
+  const getProjectWorkOption = React.useCallback(
+    (projectWork: IProjectWorksList): AsyncSelectOption => {
+      const availability = getShiftWorkAvailability(
+        worksMap[projectWork.work],
+        performerCategory,
+        serverBlockedWorkIds,
+      );
+      return {
+        label: availability.available
+          ? projectWork.project_work_name
+          : `${projectWork.project_work_name} — ${availability.reason}`,
+        value: projectWork.project_work_id ?? "",
+        disabled: !availability.available,
+        title: availability.reason,
+      };
+    },
+    [worksMap, performerCategory, serverBlockedWorkIds],
   );
+  const selectedProjectWorkOption = React.useMemo(() => {
+    if (!currentRecord) return undefined;
+    const projectWorkId =
+      typeof currentRecord.project_work === "string"
+        ? currentRecord.project_work
+        : currentRecord.project_work?.project_work_id;
+    if (!projectWorkId) return undefined;
+    const projectWork = projectWorksMap[projectWorkId];
+    if (projectWork) return getProjectWorkOption(projectWork);
 
-  const projectWorksOptions = React.useMemo(
-    () =>
-      projectWorksData.map((el) => {
-        const availability = getShiftWorkAvailability(
-          worksMap[el.work],
-          performerCategory,
-          serverBlockedWorkIds,
-        );
-        return {
-          label: availability.available
-            ? el.project_work_name
-            : `${el.project_work_name} — ${availability.reason}`,
-          value: el.project_work_id,
-          disabled: !availability.available,
-          title: availability.reason,
-        };
-      }),
-    [projectWorksData, worksMap, performerCategory, serverBlockedWorkIds],
-  );
+    const availability = getShiftWorkAvailability(
+      worksMap[currentRecord.work],
+      performerCategory,
+      serverBlockedWorkIds,
+    );
+    const projectWorkName =
+      typeof currentRecord.project_work === "string"
+        ? currentRecord.project_work
+        : currentRecord.project_work?.name ?? projectWorkId;
+    return {
+      value: projectWorkId,
+      label: availability.available
+        ? projectWorkName
+        : `${projectWorkName} — ${availability.reason}`,
+      disabled: !availability.available,
+      title: availability.reason,
+    };
+  }, [
+    currentRecord,
+    projectWorksMap,
+    getProjectWorkOption,
+    worksMap,
+    performerCategory,
+    serverBlockedWorkIds,
+  ]);
   const validateSelection = React.useCallback(
     (values: { project_work: string; quantity: number }) => {
       if (optionsLoading) return "Подождите загрузки работ";
@@ -814,7 +867,12 @@ export const ShiftReport = () => {
           onCancel={() => setModalVisible(false)}
           onSave={handleSave}
           initialValues={detailDialogInitialValues}
-          projectWorksOptions={projectWorksOptions}
+          projectWorksQueryKey={projectWorksKeys.listByProject(
+            shiftReportData.project,
+          )}
+          fetchProjectWorksPage={fetchProjectWorksPage}
+          getProjectWorkOption={getProjectWorkOption}
+          selectedProjectWorkOption={selectedProjectWorkOption}
           loading={loading}
           optionsLoading={optionsLoading}
           optionsError={optionsError}

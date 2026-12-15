@@ -1,32 +1,39 @@
 import * as React from "react";
 import {
   Button,
+  Dropdown,
   Form,
   Input,
   InputNumber,
   Modal,
+  Typography,
   Popconfirm,
-  Select,
   Space,
   Table,
 } from "antd";
 import {
   DeleteTwoTone,
   EditTwoTone,
+  MoreOutlined,
   PlusCircleTwoTone,
 } from "@ant-design/icons";
 import { isMobile } from "../../utils/isMobile";
+import { AsyncSelect } from "../../components/AsyncSelect";
 import type { IProjectMaterialsListColumn } from "../../interfaces/projectMaterials/IProjectMaterialsList";
+import type { IMaterialsList } from "../../interfaces/materials/IMaterialsList";
+import type { IProjectWorksList } from "../../interfaces/projectWorks/IProjectWorksList";
 import {
   useCreateProjectMaterialMutation,
   useDeleteProjectMaterialMutation,
   useProjectMaterialsQuery,
   useUpdateProjectMaterialMutation,
 } from "../../queries/projectMaterials";
-import { useMaterialsMap } from "../../queries/materials";
-import { useProjectWorksQuery } from "../../queries/projectWorks";
+import { materialsKeys, useMaterialsQuery } from "../../queries/materials";
+import {
+  projectWorksKeys,
+  useProjectWorksSelectPageFetcher,
+} from "../../queries/projectWorks";
 import { NotificationContext } from "../../contexts/NotificationContext";
-import { selectFilterHandler } from "../../utils/selectFilterHandler";
 import { formatNumber } from "../../utils/formatNumber";
 import "./ProjectMaterialsTable.less";
 
@@ -57,18 +64,23 @@ export const ProjectMaterialsTable = ({
     isPending,
     isFetching,
   } = useProjectMaterialsQuery(projectId, { enabled: Boolean(projectId) });
-  const { materials, materialsMap } = useMaterialsMap();
-  const projectWorksQuery = useProjectWorksQuery(projectId, {
-    enabled: Boolean(projectId),
-  });
-  const projectWorkOptions = React.useMemo(
-    () =>
-      (projectWorksQuery.data ?? []).flatMap((work) =>
-        work.project_work_id
-          ? [{ label: work.project_work_name, value: work.project_work_id }]
-          : [],
-      ),
-    [projectWorksQuery.data],
+  const { fetchPage: fetchMaterialsPage } = useMaterialsQuery();
+  const getMaterialOption = React.useCallback(
+    (material: IMaterialsList) => ({
+      value: material.material_id!,
+      label: material.name,
+      title: material.name,
+    }),
+    [],
+  );
+  const fetchProjectWorksPage = useProjectWorksSelectPageFetcher(projectId);
+  const getProjectWorkOption = React.useCallback(
+    (work: IProjectWorksList) => ({
+      value: work.project_work_id!,
+      label: work.project_work_name,
+      title: work.project_work_name,
+    }),
+    [],
   );
   const createProjectMaterialMutation = useCreateProjectMaterialMutation();
   const updateProjectMaterialMutation = useUpdateProjectMaterialMutation();
@@ -96,23 +108,6 @@ export const ProjectMaterialsTable = ({
         return total + sum;
       }, 0),
     [projectMaterialsData],
-  );
-
-  const materialsOptions = React.useMemo(
-    () =>
-      materials
-        .filter((material) => Boolean(material.material_id))
-        .map((material) => ({
-          label: material.name,
-          value: material.material_id as string,
-          deleted: material.deleted,
-        })),
-    [materials],
-  );
-
-  const selectableMaterialsOptions = React.useMemo(
-    () => materialsOptions.filter((option) => !option.deleted),
-    [materialsOptions],
   );
 
   const openCreateModal = () => {
@@ -243,7 +238,7 @@ export const ProjectMaterialsTable = ({
       dataIndex: "material",
       key: "material",
       render: (value: string, record: IProjectMaterialsListColumn) =>
-        record.material_info?.name ?? materialsMap[value]?.name ?? value,
+        record.material_info?.name ?? value,
     },
     {
       title: "Наименование в спецификации",
@@ -323,6 +318,7 @@ export const ProjectMaterialsTable = ({
   const tableColumns = canManage
     ? columns
     : columns.filter((col) => !col.hidden);
+  const mobile = isMobile();
 
   return (
     <>
@@ -337,27 +333,120 @@ export const ProjectMaterialsTable = ({
         </Button>
       )}
 
-      <Table
-        pagination={false}
-        bordered={!isMobile()}
-        dataSource={projectMaterialsData}
-        columns={tableColumns}
-        loading={isPending || isFetching}
-        className="project__materials-table"
-        summary={() => (
-          <Table.Summary>
-            <Table.Summary.Row>
-              <Table.Summary.Cell index={0} colSpan={4}>
-                Итого
-              </Table.Summary.Cell>
-              <Table.Summary.Cell index={4}>
-                {formatNumber(totalMaterialsSum)}
-              </Table.Summary.Cell>
-              <Table.Summary.Cell index={5} colSpan={canManage ? 2 : 1} />
-            </Table.Summary.Row>
-          </Table.Summary>
-        )}
-      />
+      {mobile ? (
+        <div className="project-materials__mobile-list">
+          {isPending || isFetching ? (
+            <div className="project-materials__mobile-state">Загрузка…</div>
+          ) : projectMaterialsData.length === 0 ? (
+            <div className="project-materials__mobile-state">
+              Материалов пока нет
+            </div>
+          ) : (
+            projectMaterialsData.map((record) => {
+              const materialName =
+                record.material_info?.name ?? record.material;
+              const total =
+                typeof record.summ === "number"
+                  ? record.summ
+                  : typeof record.price === "number"
+                    ? record.quantity * record.price
+                    : undefined;
+
+              return (
+                <article
+                  className="project-materials__mobile-item"
+                  key={record.key}
+                >
+                  <div className="project-materials__mobile-heading">
+                    <div className="project-materials__mobile-names">
+                      <Typography.Text strong>{materialName}</Typography.Text>
+                      <Typography.Text type="secondary">
+                        {record.project_material_name || "—"}
+                      </Typography.Text>
+                    </div>
+                    {canManage && (
+                      <Dropdown
+                        trigger={["click"]}
+                        menu={{
+                          items: [
+                            { key: "edit", label: "Редактировать" },
+                            { key: "delete", label: "Удалить", danger: true },
+                          ],
+                          onClick: ({ key }) => {
+                            if (key === "edit") openEditModal(record);
+                            if (key === "delete") {
+                              Modal.confirm({
+                                title: "Удалить материал?",
+                                okText: "Удалить",
+                                cancelText: "Отмена",
+                                okButtonProps: { danger: true },
+                                onOk: () =>
+                                  handleDeleteProjectMaterial(
+                                    record.project_material_id,
+                                  ),
+                              });
+                            }
+                          },
+                        }}
+                      >
+                        <Button
+                          type="text"
+                          aria-label="Действия с материалом"
+                          icon={<MoreOutlined />}
+                        />
+                      </Dropdown>
+                    )}
+                  </div>
+                  <div className="project-materials__mobile-details">
+                    <span>
+                      Количество: {formatNumber(Number(record.quantity ?? 0))}
+                    </span>
+                    <span>
+                      Стоимость:{" "}
+                      {record.price == null ? "—" : formatNumber(record.price)}
+                    </span>
+                    <span>
+                      Итого: {total == null ? "—" : formatNumber(total)}
+                    </span>
+                    <span>
+                      Работа:{" "}
+                      {record.project_work
+                        ? record.project_work_info?.project_work_name ?? "—"
+                        : "—"}
+                    </span>
+                  </div>
+                </article>
+              );
+            })
+          )}
+          <div className="project-materials__mobile-total">
+            <span>Итого по материалам</span>
+            <strong>{formatNumber(totalMaterialsSum)}</strong>
+          </div>
+        </div>
+      ) : (
+        <Table
+          pagination={false}
+          bordered
+          dataSource={projectMaterialsData}
+          columns={tableColumns}
+          loading={isPending || isFetching}
+          className="project__materials-table"
+          summary={() => (
+            <Table.Summary>
+              <Table.Summary.Row>
+                <Table.Summary.Cell index={0} colSpan={4}>
+                  Итого
+                </Table.Summary.Cell>
+                <Table.Summary.Cell index={4}>
+                  {formatNumber(totalMaterialsSum)}
+                </Table.Summary.Cell>
+                <Table.Summary.Cell index={5} colSpan={canManage ? 2 : 1} />
+              </Table.Summary.Row>
+            </Table.Summary>
+          )}
+        />
+      )}
       <Modal
         title={
           editingRecord ? "Редактирование материала" : "Добавление материала"
@@ -375,31 +464,42 @@ export const ProjectMaterialsTable = ({
             name="material"
             rules={[{ required: true, message: "Выберите материал" }]}
           >
-            <Select
-              showSearch
-              filterOption={selectFilterHandler}
-              options={selectableMaterialsOptions}
+            <AsyncSelect<IMaterialsList>
+              queryKey={materialsKeys.list()}
+              fetchPage={fetchMaterialsPage}
+              getOption={getMaterialOption}
+              selectedOptions={
+                editingRecord
+                  ? {
+                      value: editingRecord.material,
+                      label:
+                        editingRecord.material_info?.name ??
+                        editingRecord.material,
+                    }
+                  : undefined
+              }
+              pageSize={100}
+              placeholder="Выберите материал"
             />
           </Form.Item>
-          <Form.Item
-            label="Работа"
-            name="project_work"
-            extra={
-              projectWorksQuery.isError
-                ? "Не удалось загрузить работы спецификации"
-                : undefined
-            }
-          >
-            <Select
-              allowClear
-              showSearch
-              placeholder="Не выбрана"
-              filterOption={selectFilterHandler}
-              options={projectWorkOptions}
-              loading={
-                projectWorksQuery.isPending || projectWorksQuery.isFetching
+          <Form.Item label="Работа" name="project_work">
+            <AsyncSelect<IProjectWorksList>
+              queryKey={projectWorksKeys.listByProject(projectId)}
+              fetchPage={fetchProjectWorksPage}
+              getOption={getProjectWorkOption}
+              selectedOptions={
+                editingRecord?.project_work
+                  ? {
+                      value: editingRecord.project_work,
+                      label:
+                        editingRecord.project_work_info?.project_work_name ??
+                        editingRecord.project_work,
+                    }
+                  : undefined
               }
-              disabled={projectWorksQuery.isError}
+              pageSize={100}
+              placeholder="Выберите работу"
+              allowClear
             />
           </Form.Item>
           <Form.Item

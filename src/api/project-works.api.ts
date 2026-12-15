@@ -5,6 +5,19 @@ import type { IProjectWorksList } from "../interfaces/projectWorks/IProjectWorks
 export interface EditableProjectWorkPayload
   extends Omit<IProjectWork, "project_work_id" | "summ" | "work_info"> {}
 
+export interface ProjectWorksListParams {
+  offset: number;
+  limit: number;
+  project: string;
+  project_work_name?: string;
+  sort_by?: string;
+  sort_order?: "asc" | "desc";
+}
+
+export interface ProjectWorksListResponse {
+  project_works: IProjectWorksList[];
+}
+
 export const fetchProjectWorks = async (
   projectId?: string,
 ): Promise<IProjectWorksList[]> => {
@@ -20,6 +33,16 @@ export const fetchProjectWorks = async (
     },
   );
   return data.project_works;
+};
+
+export const fetchProjectWorksPage = async (
+  params: ProjectWorksListParams,
+): Promise<ProjectWorksListResponse> => {
+  const { data } = await apiClient.get<ProjectWorksListResponse>(
+    "/project_works/all",
+    { params },
+  );
+  return data;
 };
 
 export const createProjectWork = async (

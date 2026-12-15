@@ -15,11 +15,39 @@ export interface EditableMaterialPayload
   category_id?: string | null;
 }
 
-export const fetchMaterials = async (): Promise<IMaterialsList[]> => {
-  const { data } = await apiClient.get<{ materials: IMaterialsList[] }>(
+export interface MaterialsListParams {
+  offset: number;
+  limit: number;
+  name?: string;
+  category_id?: string;
+  measurement_unit?: string;
+  deleted?: boolean;
+  sort_by?: string;
+  sort_order?: "asc" | "desc";
+}
+
+export interface MaterialsUnpagedParams {
+  unpaged: true;
+}
+
+export type MaterialsRequestParams =
+  | MaterialsListParams
+  | MaterialsUnpagedParams;
+
+export interface MaterialsListResponse {
+  materials: IMaterialsList[];
+  total: number;
+}
+
+export const fetchMaterials = async (
+  params: MaterialsRequestParams,
+): Promise<MaterialsListResponse> => {
+  const requestParams = "unpaged" in params ? undefined : params;
+  const { data } = await apiClient.get<MaterialsListResponse>(
     "/materials/all",
+    requestParams ? { params: requestParams } : {},
   );
-  return data.materials;
+  return data;
 };
 
 export const fetchMaterial = async (materialId: string): Promise<IMaterial> => {
@@ -41,7 +69,7 @@ export const createMaterial = async (
 
 export const updateMaterial = async (
   materialId: string,
-  payload: EditableMaterialPayload,
+  payload: Partial<EditableMaterialPayload>,
 ): Promise<IMaterial> => {
   const { data } = await apiClient.patch<{ material: IMaterial }>(
     `/materials/${materialId}/edit`,

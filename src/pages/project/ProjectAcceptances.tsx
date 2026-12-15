@@ -1,9 +1,10 @@
 import * as React from "react";
 import dayjs from "dayjs";
-import { Button, Modal, Select, Table, Tag, Tooltip } from "antd";
+import { Button, Dropdown, Modal, Select, Table, Tag, Tooltip } from "antd";
 import {
   DeleteTwoTone,
   EditTwoTone,
+  MoreOutlined,
   PlusCircleTwoTone,
 } from "@ant-design/icons";
 import { Link } from "react-router-dom";
@@ -112,99 +113,196 @@ export const ProjectAcceptances = ({
           </Button>
         )}
       </div>
-      <Table
-        bordered={!isMobile()}
-        rowKey="id"
-        loading={isPending}
-        pagination={false}
-        dataSource={acceptances}
-        className="project__table"
-        columns={[
-          {
-            title: "Дата",
-            dataIndex: "date",
-            width: 130,
-            render: (value: number, record: IAcceptance) => (
-              <Link
-                className="project__acceptance-date"
-                to={`/acceptances/${record.id}`}
-              >
-                {dayjs(value).format(dateFormat)}
-              </Link>
-            ),
-          },
-          {
-            title: "Статус",
-            dataIndex: "status",
-            width: 214,
-            render: (value: keyof typeof statusLabels, record: IAcceptance) =>
-              canManageAcceptance(record) ? (
-                <Select
-                  size="small"
-                  value={value}
-                  options={Object.entries(statusLabels).map(
-                    ([status, label]) => ({ value: status, label }),
+      {isMobile() ? (
+        <div className="project__acceptance-cards">
+          {isPending ? (
+            <div className="project__acceptance-cards-state">Загрузка…</div>
+          ) : acceptances.length === 0 ? (
+            <div className="project__acceptance-cards-state">
+              Приёмок пока нет
+            </div>
+          ) : (
+            acceptances.map((acceptance) => {
+              const manageable = canManageAcceptance(acceptance);
+              const status = acceptance.status as keyof typeof statusLabels;
+              const menuItems = [
+                ...(manageable
+                  ? [{ key: "edit", label: "Редактировать" }]
+                  : []),
+                ...(manageable
+                  ? [{ key: "delete", label: "Удалить", danger: true as const }]
+                  : []),
+              ];
+
+              return (
+                <article
+                  className="project__acceptance-card"
+                  key={acceptance.id}
+                >
+                  <div className="project__acceptance-card-heading">
+                    <Link
+                      className="project__acceptance-date"
+                      to={`/acceptances/${acceptance.id}`}
+                    >
+                      {dayjs(acceptance.date).format(dateFormat)}
+                    </Link>
+                    {menuItems.length > 0 && (
+                      <Dropdown
+                        trigger={["click"]}
+                        menu={{
+                          items: menuItems,
+                          onClick: ({ key }) => {
+                            if (key === "edit") {
+                              setEditingAcceptance(acceptance);
+                              setModalOpen(true);
+                            }
+                            if (key === "delete") {
+                              Modal.confirm({
+                                title: "Удалить приёмку?",
+                                content:
+                                  "Все добавленные работы будут удалены.",
+                                okText: "Удалить",
+                                cancelText: "Отмена",
+                                okButtonProps: { danger: true },
+                                onOk: () => remove(acceptance),
+                              });
+                            }
+                          },
+                        }}
+                      >
+                        <Button
+                          type="text"
+                          aria-label="Действия с приёмкой"
+                          icon={<MoreOutlined />}
+                        />
+                      </Dropdown>
+                    )}
+                  </div>
+                  {manageable ? (
+                    <Select
+                      value={acceptance.status}
+                      options={Object.entries(statusLabels).map(
+                        ([value, label]) => ({ value, label }),
+                      )}
+                      loading={updateMutation.isPending}
+                      disabled={updateMutation.isPending}
+                      className="project__acceptance-card-status"
+                      onChange={(nextStatus: IAcceptance["status"]) =>
+                        updateStatus(acceptance, nextStatus)
+                      }
+                    />
+                  ) : (
+                    <Tag color={statusColors[status]}>
+                      {statusLabels[status] ?? acceptance.status}
+                    </Tag>
                   )}
-                  loading={updateMutation.isPending}
-                  disabled={updateMutation.isPending}
-                  style={{ width: 190 }}
-                  onChange={(status: IAcceptance["status"]) =>
-                    updateStatus(record, status)
-                  }
-                />
-              ) : (
-                <Tag color={statusColors[value]}>{statusLabels[value]}</Tag>
+                  <div className="project__acceptance-card-comment">
+                    {acceptance.comment || "Комментарий не указан"}
+                  </div>
+                </article>
+              );
+            })
+          )}
+        </div>
+      ) : (
+        <Table
+          bordered={!isMobile()}
+          rowKey="id"
+          loading={isPending}
+          pagination={false}
+          dataSource={acceptances}
+          className="project__table"
+          columns={[
+            {
+              title: "Дата",
+              dataIndex: "date",
+              width: 130,
+              render: (value: number, record: IAcceptance) => (
+                <Link
+                  className="project__acceptance-date"
+                  to={`/acceptances/${record.id}`}
+                >
+                  {dayjs(value).format(dateFormat)}
+                </Link>
               ),
-          },
-          {
-            title: "Комментарий",
-            dataIndex: "comment",
-            render: (value?: string) => value || "—",
-          },
-          ...(canManage
-            ? [
-                {
-                  title: "",
-                  width: 80,
-                  render: (_: unknown, record: IAcceptance) => (
-                    <div className="project__table-actions">
-                      {canManageAcceptance(record) && (
-                        <Tooltip title="Редактировать">
+            },
+            {
+              title: "Статус",
+              dataIndex: "status",
+              width: 214,
+              render: (
+                value: keyof typeof statusLabels,
+                record: IAcceptance,
+              ) =>
+                canManageAcceptance(record) ? (
+                  <Select
+                    size="small"
+                    value={value}
+                    options={Object.entries(statusLabels).map(
+                      ([status, label]) => ({ value: status, label }),
+                    )}
+                    loading={updateMutation.isPending}
+                    disabled={updateMutation.isPending}
+                    style={{ width: 190 }}
+                    onChange={(status: IAcceptance["status"]) =>
+                      updateStatus(record, status)
+                    }
+                  />
+                ) : (
+                  <Tag color={statusColors[value]}>{statusLabels[value]}</Tag>
+                ),
+            },
+            {
+              title: "Комментарий",
+              dataIndex: "comment",
+              render: (value?: string) => value || "—",
+            },
+            ...(canManage
+              ? [
+                  {
+                    title: "",
+                    width: 80,
+                    render: (_: unknown, record: IAcceptance) => (
+                      <div className="project__table-actions">
+                        {canManageAcceptance(record) && (
+                          <Tooltip title="Редактировать">
+                            <Button
+                              type="link"
+                              className="project__table-action"
+                              icon={<EditTwoTone twoToneColor="#e40808" />}
+                              onClick={() => {
+                                setEditingAcceptance(record);
+                                setModalOpen(true);
+                              }}
+                            />
+                          </Tooltip>
+                        )}
+                        {canManageAcceptance(record) && (
                           <Button
                             type="link"
                             className="project__table-action"
-                            icon={<EditTwoTone twoToneColor="#e40808" />}
-                            onClick={() => {
-                              setEditingAcceptance(record);
-                              setModalOpen(true);
-                            }}
+                            icon={<DeleteTwoTone twoToneColor="#e40808" />}
+                            onClick={() =>
+                              Modal.confirm({
+                                title: "Удалить приёмку?",
+                                content:
+                                  "Все добавленные работы будут удалены.",
+                                okText: "Удалить",
+                                cancelText: "Отмена",
+                                okButtonProps: { danger: true },
+                                onOk: () => remove(record),
+                              })
+                            }
                           />
-                        </Tooltip>
-                      )}
-                      {canManageAcceptance(record) && (
-                        <Button
-                          type="link"
-                          className="project__table-action"
-                          icon={<DeleteTwoTone twoToneColor="#e40808" />}
-                          onClick={() =>
-                            Modal.confirm({
-                              title: "Удалить приёмку?",
-                              content: "Все добавленные работы будут удалены.",
-                              okText: "Удалить",
-                              cancelText: "Отмена",
-                              okButtonProps: { danger: true },
-                              onOk: () => remove(record),
-                            })
-                          }
-                        />
-                      )}
-                    </div>
-                  ),
-                },
-              ]
-            : []),
-        ]}
-      />
+                        )}
+                      </div>
+                    ),
+                  },
+                ]
+              : []),
+          ]}
+        />
+      )}
       {canCreate && (
         <AcceptanceFormModal
           open={modalOpen}

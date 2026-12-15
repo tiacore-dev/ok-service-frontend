@@ -12,6 +12,7 @@ import { objectsMobileColumns } from "./components/mobile.columns";
 import { IObjectsListColumn } from "../../interfaces/objects/IObjectsList";
 import { Link } from "react-router-dom";
 import { useUsersMap } from "../../queries/users";
+import { RoleId } from "../../interfaces/roles/IRole";
 import {
   saveObjectsFiltersState,
   saveObjectsTableState,
@@ -116,7 +117,7 @@ export const Objects = () => {
     () =>
       Object.values(usersMap)
         .filter((user): user is typeof user & { user_id: string } =>
-          Boolean(user.user_id),
+          Boolean(user.user_id) && user.role === RoleId.PROJECT_LEADER,
         )
         .map((user) => ({ label: user.name, value: user.user_id })),
     [usersMap],

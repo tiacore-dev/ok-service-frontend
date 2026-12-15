@@ -6,6 +6,7 @@ import {
   Button,
   Layout,
   Segmented,
+  Spin,
   Table,
   Tooltip,
 } from "antd";
@@ -26,140 +27,108 @@ import {
   saveWorksFiltersState,
   saveWorksViewMode,
 } from "../../store/modules/settings/works";
-import { useWorksMap } from "../../queries/works";
+import { useWorksQuery } from "../../queries/works";
 import { useWorkCategoriesQuery } from "../../queries/workCategories";
 import { WorksActions } from "./components/actions";
 import { ImportWorks } from "./components/import";
 import { WorksTreeTable } from "./components/WorksTreeTable";
-import {
-  getDescendantCategoryIds,
-  workCategoryOptions,
-} from "../../utils/workCategoryTree";
+import { workCategoryOptions } from "../../utils/workCategoryTree";
 import { RoleId } from "../../interfaces/roles/IRole";
+
+const DEFAULT_PAGE_SIZE = 100;
 
 export const Works = () => {
   const { Content } = Layout;
   const navigate = useNavigate();
   const dispatch = useDispatch();
   const [importMode, setImportMode] = React.useState(false);
-  const {
-    works,
-    isPending,
-    isFetching,
-    isError: worksError,
-    refetch: refetchWorks,
-  } = useWorksMap();
-  const categoriesQuery = useWorkCategoriesQuery();
-  const workCategoriesData = categoriesQuery.data;
+  const [loadedPagesState, setLoadedPagesState] = React.useState<{
+    key: string;
+    count: number;
+  }>({ key: "", count: 1 });
+  const loadMoreRef = React.useRef<HTMLDivElement | null>(null);
+  const loadMoreLocked = React.useRef(false);
   const filtersState = useSelector(
     (state: IState) => state.settings.worksSettings.worksFilters,
   );
   const viewMode = useSelector(
     (state: IState) => state.settings.worksSettings.viewMode ?? "list",
   );
-
-  const worksData: IWorksListColumn[] = React.useMemo(
-    () =>
-      (works ?? []).map((doc, index) => ({
-        ...doc,
-        key: doc.work_id ?? `work-${index}`,
-      })),
-    [works],
+  const currentRole = useSelector(getCurrentRole);
+  const [debouncedSearch, setDebouncedSearch] = React.useState(
+    filtersState.search.trim(),
   );
 
-  const isLoading = isPending || isFetching;
-  const currentRole = useSelector(getCurrentRole);
+  React.useEffect(() => {
+    const timer = window.setTimeout(
+      () => setDebouncedSearch(filtersState.search.trim()),
+      350,
+    );
+    return () => window.clearTimeout(timer);
+  }, [filtersState.search]);
+
+  const categoriesQuery = useWorkCategoriesQuery();
+  const workCategoriesData = categoriesQuery.data;
   const workCategoriesOptions = React.useMemo(
     () => workCategoryOptions(workCategoriesData ?? []),
     [workCategoriesData],
   );
-  const categoryScope = React.useMemo(
+  const canUseServerList = viewMode === "list" && !importMode;
+  const shouldLoadFullCatalog = importMode;
+
+  const pageParams = React.useMemo(
+    () => ({
+      limit: DEFAULT_PAGE_SIZE,
+      ...(debouncedSearch ? { name: debouncedSearch } : {}),
+      ...(filtersState.categoryId ? { category: filtersState.categoryId } : {}),
+      ...(filtersState.deletedFilter !== "all"
+        ? { deleted: filtersState.deletedFilter === "deleted" }
+        : {}),
+      sort_by: filtersState.sortField,
+      sort_order:
+        filtersState.sortOrder === "ascend"
+          ? ("asc" as const)
+          : ("desc" as const),
+    }),
+    [
+      debouncedSearch,
+      filtersState.categoryId,
+      filtersState.deletedFilter,
+      filtersState.sortField,
+      filtersState.sortOrder,
+    ],
+  );
+  const isSearchDebouncing = debouncedSearch !== filtersState.search.trim();
+  const listQueryKey = JSON.stringify([pageParams, filtersState.sortField]);
+  const loadedPageCount =
+    loadedPagesState.key === listQueryKey ? loadedPagesState.count : 1;
+  const worksRequests =
+    canUseServerList && !isSearchDebouncing
+      ? Array.from({ length: loadedPageCount }, (_, pageIndex) => ({
+          params: { ...pageParams, offset: pageIndex * DEFAULT_PAGE_SIZE },
+        }))
+      : shouldLoadFullCatalog
+        ? [{ params: { unpaged: true as const } }]
+        : [];
+  const worksQuery = useWorksQuery(worksRequests);
+  const worksPageQueries = canUseServerList ? worksQuery.queries : [];
+  const fullWorksQuery = shouldLoadFullCatalog
+    ? worksQuery.queries[0]
+    : undefined;
+  const worksPageQuery = worksPageQueries[0];
+  const worksData = fullWorksQuery?.data?.works ?? [];
+  const categoriesError = categoriesQuery.isError;
+  const pageWorksData: IWorksListColumn[] = React.useMemo(
     () =>
-      filtersState.categoryId
-        ? getDescendantCategoryIds(
-            workCategoriesData ?? [],
-            filtersState.categoryId,
-          )
-        : null,
-    [workCategoriesData, filtersState.categoryId],
+      worksPageQueries.flatMap((query, pageIndex) =>
+        (query.data?.works ?? []).map((work, rowIndex) => ({
+          ...work,
+          key: work.work_id ?? `work-page-${pageIndex}-${rowIndex}`,
+        })),
+      ),
+    [worksPageQueries],
   );
-  const handleFiltersChange = React.useCallback(
-    (nextFilters: WorksFiltersState) => {
-      dispatch(saveWorksFiltersState(nextFilters));
-    },
-    [dispatch],
-  );
-  const filteredWorksData: IWorksListColumn[] = React.useMemo(() => {
-    const searchValue = filtersState.search.trim().toLowerCase();
 
-    const filtered = worksData.filter((work) => {
-      const matchesSearch = searchValue
-        ? work.name.toLowerCase().includes(searchValue)
-        : true;
-      const matchesCategory = categoryScope
-        ? categoryScope.has(work.category.work_category_id)
-        : true;
-      const matchesDeleted =
-        filtersState.deletedFilter === "all"
-          ? true
-          : filtersState.deletedFilter === "active"
-            ? !work.deleted
-            : Boolean(work.deleted);
-
-      return matchesSearch && matchesCategory && matchesDeleted;
-    });
-
-    const getPriceByCategory = (work: IWorksListColumn, category: number) => {
-      const price = work.work_prices?.find(
-        (item) => item.category === category,
-      )?.price;
-      return typeof price === "number" ? price : null;
-    };
-
-    const sorted = [...filtered].sort((a, b) => {
-      const direction = filtersState.sortOrder === "ascend" ? 1 : -1;
-      const sortField = filtersState.sortField;
-
-      const compareText = (first: string, second: string) =>
-        first.localeCompare(second, undefined, { sensitivity: "base" }) *
-        direction;
-
-      if (sortField === "name") {
-        return compareText(a.name ?? "", b.name ?? "");
-      }
-
-      if (sortField === "category") {
-        return compareText(a.category.name, b.category.name);
-      }
-
-      const categoryNumber = Number(sortField.replace("price", ""));
-      if (Number.isNaN(categoryNumber) || categoryNumber <= 0) {
-        return 0;
-      }
-      const aPrice = getPriceByCategory(a, categoryNumber);
-      const bPrice = getPriceByCategory(b, categoryNumber);
-
-      if (aPrice === null && bPrice === null) {
-        return 0;
-      }
-
-      if (aPrice === null) {
-        return 1 * direction;
-      }
-
-      if (bPrice === null) {
-        return -1 * direction;
-      }
-
-      if (aPrice === bPrice) {
-        return 0;
-      }
-
-      return aPrice > bPrice ? direction : -direction;
-    });
-
-    return sorted;
-  }, [worksData, filtersState, categoryScope]);
   const columns = React.useMemo(
     () =>
       isMobile()
@@ -167,6 +136,82 @@ export const Works = () => {
         : worksDesktopColumns(navigate, currentRole),
     [navigate, currentRole],
   );
+  const isFullCatalogLoading =
+    shouldLoadFullCatalog &&
+    (fullWorksQuery?.isPending || fullWorksQuery?.isFetching);
+  const isWorksError = canUseServerList
+    ? worksPageQueries.some((query) => query.isError)
+    : shouldLoadFullCatalog && Boolean(fullWorksQuery?.isError);
+  const isCategoryFilterError =
+    Boolean(filtersState.categoryId) && categoriesQuery.isError;
+  const isLoading = canUseServerList
+    ? isSearchDebouncing ||
+      (Boolean(worksPageQuery?.isPending || worksPageQuery?.isFetching) &&
+        pageWorksData.length === 0)
+    : isFullCatalogLoading;
+  const listData = pageWorksData;
+  const listTotal = worksPageQuery?.data?.total ?? 0;
+  const visibleListCount = pageWorksData.length;
+  const hasMoreListRows = visibleListCount < listTotal;
+  const isLoadingMoreListRows = canUseServerList
+    ? worksPageQueries
+        .slice(1)
+        .some((query) => query.isPending || query.isFetching)
+    : false;
+
+  React.useEffect(() => {
+    if (!isLoadingMoreListRows) loadMoreLocked.current = false;
+  }, [isLoadingMoreListRows, loadedPageCount, listData.length]);
+
+  React.useEffect(() => {
+    const sentinel = loadMoreRef.current;
+    if (
+      !sentinel ||
+      !hasMoreListRows ||
+      isLoading ||
+      isLoadingMoreListRows ||
+      isWorksError ||
+      typeof IntersectionObserver === "undefined"
+    )
+      return;
+
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry.isIntersecting || loadMoreLocked.current) return;
+        loadMoreLocked.current = true;
+        if (canUseServerList) {
+          setLoadedPagesState({
+            key: listQueryKey,
+            count: loadedPageCount + 1,
+          });
+        }
+      },
+      { rootMargin: "300px 0px" },
+    );
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, [
+    canUseServerList,
+    hasMoreListRows,
+    isLoading,
+    isLoadingMoreListRows,
+    isWorksError,
+    listQueryKey,
+    loadedPageCount,
+  ]);
+
+  const handleFiltersChange = React.useCallback(
+    (nextFilters: WorksFiltersState) => {
+      dispatch(saveWorksFiltersState(nextFilters));
+    },
+    [dispatch],
+  );
+  const refetchWorks = () => {
+    if (canUseServerList)
+      worksPageQueries.forEach((query) => void query.refetch());
+    else if (shouldLoadFullCatalog) void fullWorksQuery?.refetch();
+    void categoriesQuery.refetch();
+  };
 
   return (
     <>
@@ -178,13 +223,28 @@ export const Works = () => {
         ]}
       />
       <Content className="works__content">
-        <WorksActions
-          works={worksData}
-          onImportClick={() => setImportMode(true)}
-        />
+        <WorksActions onImportClick={() => setImportMode(true)} />
 
         {importMode ? (
-          <ImportWorks works={worksData} onClose={() => setImportMode(false)} />
+          isFullCatalogLoading ? (
+            <Spin />
+          ) : fullWorksQuery?.isError ? (
+            <Alert
+              type="error"
+              showIcon
+              message="Не удалось загрузить работы для импорта"
+              action={
+                <Button onClick={() => void fullWorksQuery?.refetch()}>
+                  Повторить
+                </Button>
+              }
+            />
+          ) : (
+            <ImportWorks
+              works={worksData}
+              onClose={() => setImportMode(false)}
+            />
+          )
         ) : (
           <>
             <div className="works__toolbar">
@@ -216,55 +276,55 @@ export const Works = () => {
                     value: "tree",
                   },
                 ]}
-                onChange={(value) =>
-                  dispatch(saveWorksViewMode(value as "list" | "tree"))
-                }
+                onChange={(value) => {
+                  dispatch(saveWorksViewMode(value as "list" | "tree"));
+                }}
               />
             </div>
-            {(worksError ||
-              (viewMode === "tree" && categoriesQuery.isError)) && (
+            {(isWorksError || isCategoryFilterError) && (
               <Alert
                 type="error"
                 showIcon
                 message="Не удалось загрузить справочник работ"
-                action={
-                  <Button
-                    onClick={() => {
-                      void refetchWorks();
-                      void categoriesQuery.refetch();
-                    }}
-                  >
-                    Повторить
-                  </Button>
-                }
+                action={<Button onClick={refetchWorks}>Повторить</Button>}
               />
             )}
             {viewMode === "tree" ? (
               <WorksTreeTable
                 categories={workCategoriesData ?? []}
-                works={worksData}
                 filters={filtersState}
                 columns={columns}
-                loading={
-                  isLoading ||
-                  categoriesQuery.isPending ||
-                  categoriesQuery.isFetching
+                categoriesLoading={
+                  categoriesQuery.isPending || categoriesQuery.isFetching
                 }
+                categoriesError={categoriesQuery.isError}
                 canEdit={
                   currentRole === RoleId.ADMIN &&
                   !isMobile() &&
                   window.matchMedia("(pointer: fine)").matches &&
-                  !categoriesQuery.isError &&
-                  !worksError
+                  !categoriesError &&
+                  !isWorksError
                 }
               />
             ) : (
-              <Table
-                pagination={false}
-                dataSource={filteredWorksData}
-                columns={columns}
-                loading={isLoading}
-              />
+              <>
+                <Table
+                  pagination={false}
+                  dataSource={listData}
+                  columns={columns}
+                  loading={isLoading}
+                  rowKey="key"
+                />
+                {hasMoreListRows && (
+                  <div
+                    ref={loadMoreRef}
+                    className="works__load-more-sentinel"
+                    aria-live="polite"
+                  >
+                    {isLoadingMoreListRows && <Spin size="small" />}
+                  </div>
+                )}
+              </>
             )}
           </>
         )}

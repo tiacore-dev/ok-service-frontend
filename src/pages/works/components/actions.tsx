@@ -6,15 +6,13 @@ import { EditableWorkDialog } from "../../../components/ActionDialogs/EditableWo
 import { getCurrentRole } from "../../../store/modules/auth";
 import { RoleId } from "../../../interfaces/roles/IRole";
 import { isMobile } from "../../../utils/isMobile";
-import { IWorksList } from "../../../interfaces/works/IWorksList";
 import { WorksExport } from "./export";
 
 interface IActionsProps {
-  works: IWorksList[];
   onImportClick?: () => void;
 }
 
-export const WorksActions = ({ works, onImportClick }: IActionsProps) => {
+export const WorksActions = ({ onImportClick }: IActionsProps) => {
   const navigate = useNavigate();
   const currentRole = useSelector(getCurrentRole);
 
@@ -40,7 +38,7 @@ export const WorksActions = ({ works, onImportClick }: IActionsProps) => {
         {currentRole === RoleId.ADMIN && (
           <Button onClick={onImportClick}>Импорт CSV</Button>
         )}
-        {currentRole === RoleId.ADMIN && <WorksExport works={works} />}
+        {currentRole === RoleId.ADMIN && <WorksExport />}
       </Space>
     </div>
   );

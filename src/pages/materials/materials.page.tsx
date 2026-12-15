@@ -1,8 +1,22 @@
 "use client";
 
-import { Alert, Breadcrumb, Layout, Table, Typography } from "antd";
-import type { ColumnsType, TableProps } from "antd/es/table";
-import { DeleteOutlined } from "@ant-design/icons";
+import {
+  Alert,
+  Breadcrumb,
+  Button,
+  Layout,
+  Segmented,
+  Spin,
+  Table,
+  Tooltip,
+  Typography,
+} from "antd";
+import type { ColumnsType } from "antd/es/table";
+import {
+  ApartmentOutlined,
+  DeleteOutlined,
+  UnorderedListOutlined,
+} from "@ant-design/icons";
 import * as React from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { Link, useNavigate } from "react-router-dom";
@@ -12,19 +26,25 @@ import type { MaterialsFiltersState } from "../../interfaces/materials/IMaterial
 import type { IMaterialsListColumn } from "../../interfaces/materials/IMaterialsList";
 import type { IState } from "../../store/modules";
 import { getCurrentRole } from "../../store/modules/auth";
-import { saveMaterialsFiltersState } from "../../store/modules/settings/materials";
+import {
+  saveMaterialsFiltersState,
+  saveMaterialsViewMode,
+} from "../../store/modules/settings/materials";
 import { RoleId } from "../../interfaces/roles/IRole";
 import { getApiErrorMessage } from "../../utils/getApiErrorMessage";
 import { isMobile } from "../../utils/isMobile";
 import { dateTimestampToLocalString } from "../../utils/dateConverter";
 import { useMaterialCategoriesQuery } from "../../queries/materialCategories";
-import { useMaterialsMap } from "../../queries/materials";
+import { useMaterialsQuery } from "../../queries/materials";
+import type { MaterialsListParams } from "../../api/materials.api";
 import {
-  buildMaterialsTree,
-  expandableMaterialTreeKeys,
+  getMaterialCategoryPath,
   type MaterialsTreeRow,
 } from "../../utils/materialCategoryTree";
 import { MaterialsActions } from "./components/actions";
+import { MaterialsTreeTable } from "./components/MaterialsTreeTable";
+
+const LIST_PAGE_SIZE = 100;
 
 export const Materials = () => {
   const { Content } = Layout;
@@ -34,159 +54,181 @@ export const Materials = () => {
   const filtersState = useSelector(
     (state: IState) => state.settings.materialsSettings.materialsFilters,
   );
-  const {
-    materials,
-    isPending: isMaterialsPending,
-    isFetching: isMaterialsFetching,
-    isError: isMaterialsError,
-    error: materialsError,
-  } = useMaterialsMap();
-  const {
-    data: categories = [],
-    isPending: areCategoriesPending,
-    isFetching: areCategoriesFetching,
-    isError: areCategoriesError,
-    error: categoriesError,
-  } = useMaterialCategoriesQuery();
+  const viewMode = useSelector(
+    (state: IState) => state.settings.materialsSettings.viewMode ?? "list",
+  );
+  const [debouncedSearch, setDebouncedSearch] = React.useState(
+    filtersState.search.trim(),
+  );
+  const [loadedPagesState, setLoadedPagesState] = React.useState<{
+    key: string;
+    count: number;
+  }>({ key: "", count: 1 });
+  const loadMoreRef = React.useRef<HTMLDivElement | null>(null);
+  const loadMoreLocked = React.useRef(false);
 
-  const materialsData: IMaterialsListColumn[] = React.useMemo(
+  React.useEffect(() => {
+    const timer = window.setTimeout(
+      () => setDebouncedSearch(filtersState.search.trim()),
+      350,
+    );
+    return () => window.clearTimeout(timer);
+  }, [filtersState.search]);
+
+  const categoriesQuery = useMaterialCategoriesQuery();
+  const categories = categoriesQuery.data ?? [];
+  const serverListEnabled = viewMode === "list";
+  const params = React.useMemo<MaterialsListParams>(
+    () => ({
+      offset: 0,
+      limit: LIST_PAGE_SIZE,
+      ...(debouncedSearch ? { name: debouncedSearch } : {}),
+      ...(filtersState.deletedFilter !== "all"
+        ? { deleted: filtersState.deletedFilter === "deleted" }
+        : {}),
+      sort_by: filtersState.sortField,
+      sort_order: filtersState.sortOrder === "ascend" ? "asc" : "desc",
+    }),
+    [
+      debouncedSearch,
+      filtersState.deletedFilter,
+      filtersState.sortField,
+      filtersState.sortOrder,
+    ],
+  );
+  const isSearchDebouncing = debouncedSearch !== filtersState.search.trim();
+  const listQueryKey = JSON.stringify(params);
+  const loadedPageCount =
+    loadedPagesState.key === listQueryKey ? loadedPagesState.count : 1;
+  const pageQueries = useMaterialsQuery(
+    serverListEnabled && !isSearchDebouncing
+      ? Array.from({ length: loadedPageCount }, (_, pageIndex) => ({
+          params: { ...params, offset: pageIndex * LIST_PAGE_SIZE },
+        }))
+      : [],
+  ).queries;
+  const firstPageQuery = pageQueries[0];
+  const serverMaterials = React.useMemo<IMaterialsListColumn[]>(
     () =>
-      materials.map((material, index) => ({
-        ...material,
-        key: material.material_id ?? `material-${index}`,
-      })),
-    [materials],
+      pageQueries.flatMap((query, pageIndex) =>
+        (query.data?.materials ?? []).map((material, rowIndex) => ({
+          ...material,
+          key: material.material_id ?? `material-page-${pageIndex}-${rowIndex}`,
+        })),
+      ),
+    [pageQueries],
   );
 
-  const searchValue = filtersState.search.trim();
-  const filteredMaterialsData: IMaterialsListColumn[] = React.useMemo(() => {
-    const normalizedSearch = searchValue.toLocaleLowerCase("ru");
-    const filtered = materialsData.filter((material) => {
-      const matchesSearch = normalizedSearch
-        ? material.name.toLocaleLowerCase("ru").includes(normalizedSearch)
-        : true;
-      const matchesDeleted =
-        filtersState.deletedFilter === "all"
-          ? true
-          : filtersState.deletedFilter === "active"
-            ? !material.deleted
-            : Boolean(material.deleted);
+  const serverTotal = firstPageQuery?.data?.total ?? 0;
+  const serverErrorQuery = pageQueries.find((query) => query.isError);
+  const materialsError = serverErrorQuery?.error;
+  const isMaterialsError = pageQueries.some((query) => query.isError);
+  const isLoading = serverListEnabled
+    ? isSearchDebouncing ||
+      (Boolean(firstPageQuery?.isPending || firstPageQuery?.isFetching) &&
+        serverMaterials.length === 0)
+    : false;
+  const listMaterials = serverMaterials;
+  const listTotal = serverTotal;
+  const hasMoreRows = listMaterials.length < listTotal;
+  const isLoadingMore = serverListEnabled
+    ? pageQueries.slice(1).some((query) => query.isPending || query.isFetching)
+    : false;
 
-      return matchesSearch && matchesDeleted;
-    });
+  React.useEffect(() => {
+    if (!isLoadingMore) loadMoreLocked.current = false;
+  }, [isLoadingMore, loadedPageCount, listMaterials.length]);
 
-    const sorted = [...filtered].sort((a, b) => {
-      const direction = filtersState.sortOrder === "ascend" ? 1 : -1;
-      const compareText = (first: string, second: string) =>
-        first.localeCompare(second, undefined, { sensitivity: "base" }) *
-        direction;
+  React.useEffect(() => {
+    const sentinel = loadMoreRef.current;
+    if (
+      !sentinel ||
+      !hasMoreRows ||
+      isLoading ||
+      isLoadingMore ||
+      isMaterialsError ||
+      typeof IntersectionObserver === "undefined"
+    )
+      return;
 
-      if (filtersState.sortField === "measurement_unit") {
-        return compareText(
-          a.measurement_unit?.name ?? "",
-          b.measurement_unit?.name ?? "",
-        );
-      }
-
-      if (filtersState.sortField === "created_at") {
-        return ((a.created_at ?? 0) - (b.created_at ?? 0)) * direction;
-      }
-
-      return compareText(a.name ?? "", b.name ?? "");
-    });
-
-    return sorted;
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry.isIntersecting || loadMoreLocked.current) return;
+        loadMoreLocked.current = true;
+        if (serverListEnabled) {
+          setLoadedPagesState({
+            key: listQueryKey,
+            count: loadedPageCount + 1,
+          });
+        }
+      },
+      { rootMargin: "300px 0px" },
+    );
+    observer.observe(sentinel);
+    return () => observer.disconnect();
   }, [
-    filtersState.deletedFilter,
-    filtersState.sortField,
-    filtersState.sortOrder,
-    materialsData,
-    searchValue,
+    hasMoreRows,
+    isLoading,
+    isLoadingMore,
+    isMaterialsError,
+    listQueryKey,
+    loadedPageCount,
+    serverListEnabled,
   ]);
 
-  const treeData = React.useMemo(
-    () =>
-      buildMaterialsTree(
-        categories,
-        filteredMaterialsData,
-        Boolean(searchValue),
-      ),
-    [categories, filteredMaterialsData, searchValue],
-  );
-  const expandedRowKeys = React.useMemo(
-    () => (searchValue ? expandableMaterialTreeKeys(treeData) : undefined),
-    [searchValue, treeData],
-  );
-  const handleFiltersChange = React.useCallback(
-    (nextFilters: MaterialsFiltersState) => {
-      dispatch(saveMaterialsFiltersState(nextFilters));
-    },
-    [dispatch],
+  const searchValue = filtersState.search.trim();
+  const mobile = isMobile();
+  const renderMaterialName = (material: IMaterialsListColumn) => (
+    <div className="materials__tree-material">
+      <div>
+        {material.deleted && (
+          <DeleteOutlined className="materials__deleted-icon" />
+        )}
+        {currentRole === RoleId.USER ? (
+          material.name
+        ) : (
+          <a
+            className="materials__table__number"
+            onClick={() => navigate(`/materials/${material.key}`)}
+          >
+            {material.name}
+          </a>
+        )}
+      </div>
+      {viewMode === "tree" && searchValue && material.category_path?.length ? (
+        <Typography.Text
+          type="secondary"
+          className="materials__tree-material-path"
+        >
+          {getMaterialCategoryPath(material, categories)}
+        </Typography.Text>
+      ) : null}
+    </div>
   );
 
   const columns = React.useMemo<ColumnsType<MaterialsTreeRow>>(() => {
-    const renderName = (row: MaterialsTreeRow) => {
-      if (row.kind === "category") {
-        return (
-          <Typography.Text strong>
-            {row.category.deleted && (
-              <DeleteOutlined className="materials__deleted-icon" />
-            )}
-            {row.name}
-          </Typography.Text>
-        );
-      }
-      if (row.kind === "uncategorized") {
-        return <Typography.Text strong>{row.name}</Typography.Text>;
-      }
-
-      const material = row.material;
-      return (
-        <div className="materials__tree-material">
-          <div>
-            {material.deleted && (
-              <DeleteOutlined className="materials__deleted-icon" />
-            )}
-            {currentRole === RoleId.USER ? (
-              material.name
-            ) : (
-              <a
-                className="materials__table__number"
-                onClick={() => navigate(`/materials/${material.key}`)}
-              >
-                {material.name}
-              </a>
-            )}
-          </div>
-          {searchValue && row.categoryPath && (
-            <Typography.Text
-              type="secondary"
-              className="materials__tree-material-path"
-            >
-              {row.categoryPath}
-            </Typography.Text>
-          )}
-        </div>
-      );
-    };
-
-    if (isMobile()) {
+    if (mobile) {
       return [
         {
-          title: "Материал",
+          title: viewMode === "tree" ? "Материал" : "Материалы",
           dataIndex: "name",
-          key: "mobileData",
+          key: "material",
+          width: "100%",
           render: (_value, row) => {
-            if (row.kind !== "material") {
-              return (
-                <div className="materials__tree-category-mobile">
-                  {renderName(row)}
-                </div>
-              );
+            if (row.kind === "category" || row.kind === "uncategorized") {
+              return <Typography.Text strong>{row.name}</Typography.Text>;
             }
+            if (row.kind !== "material") return row.name;
             return (
               <div className="materials__tree-material-mobile">
-                {renderName(row)}
+                {renderMaterialName(row.material)}
+                {viewMode === "list" && (
+                  <span>
+                    Категория:{" "}
+                    {getMaterialCategoryPath(row.material, categories) ||
+                      "Без категории"}
+                  </span>
+                )}
                 <span>
                   Единица измерения: {row.material.measurement_unit.name}
                 </span>
@@ -203,41 +245,72 @@ export const Materials = () => {
       ];
     }
 
+    const materialCell = (row: MaterialsTreeRow) =>
+      row.kind === "material" ? renderMaterialName(row.material) : null;
+
     return [
       {
         title: "Наименование",
         dataIndex: "name",
         key: "name",
-        width: "40%",
-        render: (_value, row) => renderName(row),
+        width: viewMode === "tree" ? "40%" : "30%",
+        render: (_value, row) => materialCell(row),
       },
+      ...(viewMode === "list"
+        ? [
+            {
+              title: "Категория",
+              key: "category",
+              width: "25%",
+              render: (_value: unknown, row: MaterialsTreeRow) =>
+                row.kind === "material"
+                  ? getMaterialCategoryPath(row.material, categories) ||
+                    "Без категории"
+                  : null,
+            },
+          ]
+        : []),
       {
         title: "Единица измерения",
         key: "measurement_unit",
-        width: "20%",
+        width: viewMode === "tree" ? "20%" : "20%",
         render: (_value, row) =>
           row.kind === "material" ? row.material.measurement_unit.name : null,
       },
       {
         title: "Дата создания",
         key: "created_at",
-        width: "20%",
+        width: viewMode === "tree" ? "20%" : "25%",
         render: (_value, row) =>
           row.kind === "material" && row.material.created_at
             ? dateTimestampToLocalString(row.material.created_at)
             : null,
       },
     ];
-  }, [currentRole, navigate, searchValue]);
+  }, [categories, currentRole, mobile, navigate, searchValue, viewMode]);
 
-  const isLoading =
-    isMaterialsPending ||
-    isMaterialsFetching ||
-    areCategoriesPending ||
-    areCategoriesFetching;
-  const tableProps: TableProps<MaterialsTreeRow> = searchValue
-    ? { expandable: { expandedRowKeys } }
-    : { expandable: { defaultExpandAllRows: false } };
+  const listRows = React.useMemo<MaterialsTreeRow[]>(
+    () =>
+      listMaterials.map((material) => ({
+        kind: "material",
+        key: `material-${material.key}`,
+        name: material.name,
+        material,
+        categoryPath: getMaterialCategoryPath(material, categories),
+      })),
+    [categories, listMaterials],
+  );
+
+  const handleFiltersChange = React.useCallback(
+    (nextFilters: MaterialsFiltersState) => {
+      dispatch(saveMaterialsFiltersState(nextFilters));
+    },
+    [dispatch],
+  );
+
+  const retryMaterials = () => {
+    pageQueries.forEach((query) => void query.refetch());
+  };
 
   return (
     <>
@@ -250,11 +323,39 @@ export const Materials = () => {
       />
       <Content className="materials">
         <MaterialsActions />
-        <MaterialsFilters
-          filtersState={filtersState}
-          onFiltersChange={handleFiltersChange}
-        />
-        {isMaterialsError && (
+        <div className="materials__toolbar">
+          <MaterialsFilters
+            filtersState={filtersState}
+            onFiltersChange={handleFiltersChange}
+          />
+          <Segmented
+            className="materials__view-mode"
+            aria-label="Режим просмотра материалов"
+            value={viewMode}
+            options={[
+              {
+                label: (
+                  <Tooltip title="Список">
+                    <UnorderedListOutlined aria-label="Список" />
+                  </Tooltip>
+                ),
+                value: "list",
+              },
+              {
+                label: (
+                  <Tooltip title="Дерево">
+                    <ApartmentOutlined aria-label="Дерево" />
+                  </Tooltip>
+                ),
+                value: "tree",
+              },
+            ]}
+            onChange={(value) =>
+              dispatch(saveMaterialsViewMode(value as "list" | "tree"))
+            }
+          />
+        </div>
+        {isMaterialsError && viewMode === "list" && (
           <Alert
             type="error"
             showIcon
@@ -262,28 +363,48 @@ export const Materials = () => {
               materialsError,
               "Не удалось загрузить материалы",
             )}
+            action={<Button onClick={retryMaterials}>Повторить</Button>}
           />
         )}
-        {areCategoriesError && (
-          <Alert
-            type="error"
-            showIcon
-            message={getApiErrorMessage(
-              categoriesError,
-              "Не удалось загрузить категории материалов",
+        {viewMode === "tree" ? (
+          <MaterialsTreeTable
+            categories={categories}
+            filters={filtersState}
+            columns={columns}
+            categoriesLoading={
+              categoriesQuery.isPending || categoriesQuery.isFetching
+            }
+            categoriesError={
+              categoriesQuery.isError ? categoriesQuery.error : null
+            }
+            canEdit={
+              currentRole === RoleId.ADMIN &&
+              !mobile &&
+              window.matchMedia("(pointer: fine)").matches &&
+              !categoriesQuery.isError
+            }
+          />
+        ) : (
+          <>
+            <Table<MaterialsTreeRow>
+              rowKey="key"
+              pagination={false}
+              dataSource={listRows}
+              columns={columns}
+              loading={isLoading}
+              bordered={!mobile}
+            />
+            {hasMoreRows && !isMaterialsError && (
+              <div
+                ref={loadMoreRef}
+                className="materials__load-more-sentinel"
+                aria-live="polite"
+              >
+                {isLoadingMore && <Spin size="small" />}
+              </div>
             )}
-          />
+          </>
         )}
-        <Table<MaterialsTreeRow>
-          rowKey="key"
-          pagination={false}
-          dataSource={treeData}
-          columns={columns}
-          loading={isLoading}
-          bordered={!isMobile()}
-          indentSize={20}
-          {...tableProps}
-        />
       </Content>
     </>
   );

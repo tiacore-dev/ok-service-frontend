@@ -52,7 +52,8 @@ export const workMoveMutationOptions = (queryClient: QueryClient) => ({
   onSuccess: async (_: void, { workId, category }: MoveWorkVariables) => {
     // A list request started before the save must not overwrite the confirmed move.
     await Promise.all([
-      queryClient.cancelQueries({ queryKey: worksKeys.list(), exact: true }),
+      // Include every paginated list query used by the lazy-loaded tree.
+      queryClient.cancelQueries({ queryKey: worksKeys.list() }),
       queryClient.cancelQueries({
         queryKey: worksKeys.detail(workId),
         exact: true,
@@ -68,6 +69,8 @@ export const workMoveMutationOptions = (queryClient: QueryClient) => ({
       (work) => work.work_id === workId,
       (work) => ({ ...work, category: { ...work.category, ...destination } }),
     );
+    // Refresh loaded source/destination pages and mark inactive pages stale.
+    await queryClient.invalidateQueries({ queryKey: worksKeys.list() });
   },
 });
 
@@ -87,7 +90,8 @@ export const categoryMoveMutationOptions = (queryClient: QueryClient) => ({
         queryKey: workCategoriesKeys.list(),
         exact: true,
       }),
-      queryClient.cancelQueries({ queryKey: worksKeys.list(), exact: true }),
+      // Category paths are included in paginated work responses as well.
+      queryClient.cancelQueries({ queryKey: worksKeys.list() }),
       queryClient.cancelQueries({
         queryKey: worksKeys.all(),
         predicate: (query) =>
@@ -113,6 +117,10 @@ export const categoryMoveMutationOptions = (queryClient: QueryClient) => ({
         category: { ...work.category, parent_id: parentId },
       }),
     );
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: workCategoriesKeys.list() }),
+      queryClient.invalidateQueries({ queryKey: worksKeys.list() }),
+    ]);
   },
 });
 
