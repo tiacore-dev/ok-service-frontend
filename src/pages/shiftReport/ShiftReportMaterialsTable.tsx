@@ -10,6 +10,7 @@ import {
   Table,
 } from "antd";
 import {
+  CloseOutlined,
   DeleteTwoTone,
   EditTwoTone,
   PlusCircleTwoTone,
@@ -51,6 +52,8 @@ export const ShiftReportMaterialsTable = ({
     quantity: number;
     shift_report_detail?: string;
   }>();
+  const selectedProjectMaterialId = Form.useWatch("project_material", form);
+  const selectedShiftReportDetailId = Form.useWatch("shift_report_detail", form);
   const [modalOpen, setModalOpen] = React.useState(false);
   const [saving, setSaving] = React.useState(false);
   const [editingRecord, setEditingRecord] =
@@ -92,6 +95,10 @@ export const ShiftReportMaterialsTable = ({
     [projectMaterials],
   );
 
+  const selectedProjectMaterial = selectedProjectMaterialId
+    ? projectMaterialsMap[selectedProjectMaterialId]
+    : undefined;
+
   const reportQuantityByMaterial = React.useMemo(
     () =>
       shiftReportMaterials.reduce<Record<string, number>>((quantities, row) => {
@@ -123,7 +130,13 @@ export const ShiftReportMaterialsTable = ({
   const shiftReportDetailOptions = React.useMemo(
     () =>
       shiftReportDetails
-        .filter((detail) => Boolean(detail.shift_report_detail_id))
+        .filter(
+          (detail) =>
+            Boolean(detail.shift_report_detail_id) &&
+            Boolean(selectedProjectMaterial?.project_work) &&
+            detail.project_work?.project_work_id ===
+              selectedProjectMaterial.project_work,
+        )
         .map((detail) => {
           const workName = detail.project_work?.name ?? "Работа без названия";
           return {
@@ -131,7 +144,7 @@ export const ShiftReportMaterialsTable = ({
             value: detail.shift_report_detail_id!,
           };
         }),
-    [shiftReportDetails],
+    [selectedProjectMaterial, shiftReportDetails],
   );
 
   const shiftReportDetailsMap = React.useMemo(
@@ -404,7 +417,33 @@ export const ShiftReportMaterialsTable = ({
         okText="Сохранить"
         cancelText="Отмена"
       >
-        <Form form={form} layout="vertical">
+        <Form
+          form={form}
+          layout="vertical"
+          onValuesChange={(changedValues, values) => {
+            if (
+              !Object.prototype.hasOwnProperty.call(
+                changedValues,
+                "project_material",
+              ) ||
+              !values.shift_report_detail
+            ) {
+              return;
+            }
+
+            const selectedDetail =
+              shiftReportDetailsMap[values.shift_report_detail];
+            const selectedMaterial =
+              projectMaterialsMap[values.project_material];
+            if (
+              !selectedDetail ||
+              selectedDetail.project_work.project_work_id !==
+                selectedMaterial?.project_work
+            ) {
+              form.setFieldValue("shift_report_detail", undefined);
+            }
+          }}
+        >
           <Form.Item
             label="Материал из спецификации"
             name="project_material"
@@ -422,14 +461,28 @@ export const ShiftReportMaterialsTable = ({
               options={projectMaterialsOptions}
             />
           </Form.Item>
-          <Form.Item label="Работа смены" name="shift_report_detail">
-            <Select
-              allowClear
-              showSearch
-              filterOption={selectFilterHandler}
-              options={shiftReportDetailOptions}
-              placeholder="Не привязывать к работе"
-            />
+          <Form.Item label="Работа смены">
+            <Space.Compact style={{ display: "flex", width: "100%" }}>
+              <Form.Item name="shift_report_detail" noStyle>
+                <Select
+                  showSearch
+                  filterOption={selectFilterHandler}
+                  options={shiftReportDetailOptions}
+                  placeholder="Не привязывать к работе"
+                  style={{ flex: 1, minWidth: 0 }}
+                />
+              </Form.Item>
+              <Button
+                type="text"
+                icon={<CloseOutlined />}
+                aria-label="Очистить привязку к работе"
+                title="Очистить привязку к работе"
+                onClick={() =>
+                  form.setFieldValue("shift_report_detail", undefined)
+                }
+                disabled={!selectedShiftReportDetailId}
+              />
+            </Space.Compact>
           </Form.Item>
           <Form.Item
             label="Количество"
