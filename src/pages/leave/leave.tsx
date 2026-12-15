@@ -12,6 +12,7 @@ import { useDeleteLeaveMutation, useLeaveQuery } from "../../queries/leaves";
 import { NotificationContext } from "../../contexts/NotificationContext";
 import { useContext, useMemo } from "react";
 import { leaveReasonesMap } from "../../queries/leaveReasons";
+import { dateTimestampToLocalString } from "../../utils/dateConverter";
 import "./leave.less";
 
 export const Leave = () => {
@@ -94,8 +95,18 @@ export const Leave = () => {
                 : "—"}
             </p>
             <p>Сотрудник: {usersMap[leaveData.user]?.name}</p>
-            <p>Дата начала: {leaveData.start_date}</p>
-            <p>Дата окончания: {leaveData.end_date}</p>
+            <p>
+              Дата начала:{" "}
+              {leaveData.start_date != null
+                ? dateTimestampToLocalString(leaveData.start_date)
+                : "—"}
+            </p>
+            <p>
+              Дата окончания:{" "}
+              {leaveData.end_date != null
+                ? dateTimestampToLocalString(leaveData.end_date)
+                : "—"}
+            </p>
 
             <p>Ответственный: {usersMap[leaveData.responsible]?.name}</p>
             <p>Комментарий: {leaveData.comment}</p>

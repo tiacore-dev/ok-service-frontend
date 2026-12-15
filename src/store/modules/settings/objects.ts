@@ -46,6 +46,7 @@ const objectsSettingsSlice = createSlice({
       action: { payload: IObjectsFiltersState },
     ) => {
       state.objectsFilters = action.payload;
+      state.pagination.current = 1;
     },
     clearObjectsTableState: (state: IObjectsSettingsState) => {
       state.pagination = initialState.pagination;

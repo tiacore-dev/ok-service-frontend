@@ -1,10 +1,10 @@
 import { useCallback, useMemo } from "react";
-import { useWorksMap } from "../queries/works";
+import { useWorksQuery } from "../queries/works";
 import { useWorkCategoriesQuery } from "../queries/workCategories";
 import { buildWorkSelectTree } from "../utils/workSelectTree";
 
 export const useWorkTreeSelectData = () => {
-  const worksQuery = useWorksMap();
+  const worksQuery = useWorksQuery([{ params: { unpaged: true } }]);
   const categoriesQuery = useWorkCategoriesQuery();
   const availableWorks = useMemo(
     () =>

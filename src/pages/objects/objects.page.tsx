@@ -12,6 +12,7 @@ import { objectsMobileColumns } from "./components/mobile.columns";
 import { IObjectsListColumn } from "../../interfaces/objects/IObjectsList";
 import { Link } from "react-router-dom";
 import { useUsersMap } from "../../queries/users";
+import { RoleId } from "../../interfaces/roles/IRole";
 import {
   saveObjectsFiltersState,
   saveObjectsTableState,
@@ -26,7 +27,12 @@ export const Objects = () => {
   const { Content } = Layout;
   const navigate = useNavigate();
   const { usersMap } = useUsersMap();
-  const { data: objectsList, isFetching } = useObjectsQuery();
+  const filtersState = useSelector(
+    (state: IState) => state.settings.objectsSettings.objectsFilters,
+  );
+  const { data: objectsList, isFetching } = useObjectsQuery(undefined, {
+    projectLeaderIds: filtersState.projectLeaderIds ?? [],
+  });
 
   const tableState = useSelector(
     (state: IState) => state.settings.objectsSettings,
@@ -43,10 +49,6 @@ export const Objects = () => {
   );
   const { statusMap, statusOptions } = useObjectStatuses();
   const { citiesMap, cityOptions } = useCitiesMap();
-  const filtersState = useSelector(
-    (state: IState) => state.settings.objectsSettings.objectsFilters,
-  );
-
   const handleTableChange: TableProps<IObjectsListColumn>["onChange"] = (
     pagination,
     filters,
@@ -104,12 +106,22 @@ export const Objects = () => {
     [cityOptions],
   );
 
-  const managerSelectOptions = React.useMemo(() => {
+  const userSelectOptions = React.useMemo(() => {
     return Object.values(usersMap).map((user) => ({
       label: user.name,
       value: user.user_id ?? user.name,
     }));
   }, [usersMap]);
+
+  const projectLeaderSelectOptions = React.useMemo(
+    () =>
+      Object.values(usersMap)
+        .filter((user): user is typeof user & { user_id: string } =>
+          Boolean(user.user_id) && user.role === RoleId.PROJECT_LEADER,
+        )
+        .map((user) => ({ label: user.name, value: user.user_id })),
+    [usersMap],
+  );
 
   const filteredObjectsData: IObjectsListColumn[] = React.useMemo(() => {
     const searchValue = filtersState.search.trim().toLowerCase();
@@ -193,7 +205,8 @@ export const Objects = () => {
           onFiltersChange={handleFiltersChange}
           statusOptions={statusSelectOptions}
           cityOptions={citySelectOptions}
-          managerOptions={managerSelectOptions}
+          managerOptions={userSelectOptions}
+          projectLeaderOptions={projectLeaderSelectOptions}
         />
         <Table
           dataSource={filteredObjectsData}

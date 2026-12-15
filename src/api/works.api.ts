@@ -2,27 +2,41 @@ import { apiClient } from "./base";
 import type { IWork } from "../interfaces/works/IWork";
 import type { IWorksList } from "../interfaces/works/IWorksList";
 
-export interface EditableWorkPayload extends Omit<
-  IWork,
-  "work_id" | "category" | "measurement_unit"
-> {
+export interface EditableWorkPayload
+  extends Omit<IWork, "work_id" | "category" | "measurement_unit"> {
   category: string;
   measurement_unit: string;
 }
 
-export const fetchWorks = async (): Promise<IWorksList[]> => {
-  const works: IWorksList[] = [];
-  const limit = 1000;
-  for (let offset = 0; ; offset += limit) {
-    const { data } = await apiClient.get<{ works: IWorksList[] }>(
-      "/works/all",
-      {
-        params: { offset, limit, sort_by: "work_id", sort_order: "asc" },
-      },
-    );
-    works.push(...data.works);
-    if (data.works.length < limit) return works;
-  }
+export interface WorksListParams {
+  offset: number;
+  limit: number;
+  name?: string;
+  category?: string;
+  deleted?: boolean;
+  sort_by?: string;
+  sort_order?: "asc" | "desc";
+}
+
+export interface WorksUnpagedParams {
+  unpaged: true;
+}
+
+export type WorksRequestParams = WorksListParams | WorksUnpagedParams;
+
+export interface WorksListResponse {
+  works: IWorksList[];
+  total: number;
+}
+
+export const fetchWorks = async (
+  params: WorksRequestParams,
+): Promise<WorksListResponse> => {
+  const requestParams = "unpaged" in params ? undefined : params;
+  const { data } = await apiClient.get<WorksListResponse>("/works/all", {
+    ...(requestParams ? { params: requestParams } : {}),
+  });
+  return data;
 };
 
 export const fetchWork = async (workId: string): Promise<IWork> => {

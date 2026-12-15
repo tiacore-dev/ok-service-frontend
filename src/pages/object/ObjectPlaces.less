@@ -36,6 +36,7 @@
 .object-places__place-row {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   min-width: 0;
   gap: 16px;
 }
@@ -43,6 +44,7 @@
 .object-places__place-row > .ant-typography {
   flex: 0 1 auto;
   min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .object-places__actions {
@@ -51,15 +53,17 @@
 
 .object-places__attachment {
   display: flex;
-  flex: 1;
+  flex: 0 1 auto;
   align-items: center;
   min-width: 0;
+  max-width: 100%;
   gap: 4px;
 }
 
 .object-places__attachment-main {
   display: flex;
   min-width: 0;
+  max-width: 100%;
   align-items: center;
   gap: 6px;
   padding: 0 !important;

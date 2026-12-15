@@ -1,21 +1,33 @@
 import { apiClient } from "./base";
+import type { EditableShiftReportDetailPayload } from "../interfaces/shiftReportDetails/IShiftReportDetail";
+import type { IShiftReportDetailsList } from "../interfaces/shiftReportDetails/IShiftReportDetailsList";
+
+interface IShiftReportDetailsResponse {
+  shift_report_details: IShiftReportDetailsList[];
+}
 
 export const fetchShiftReportDetails = async (
   params: Record<string, string>,
 ) => {
-  const { data } = await apiClient.get("/shift_report_details/all", {
-    params: { ...params, sort_by: "created_at" },
-  });
+  const { data } = await apiClient.get<IShiftReportDetailsResponse>(
+    "/shift_report_details/all",
+    { params: { ...params, sort_by: "created_at" } },
+  );
 
   return data;
 };
 
-export const createShiftReportDetailApi = async (data: any) => {
+export const createShiftReportDetailApi = async (
+  data: EditableShiftReportDetailPayload,
+) => {
   const response = await apiClient.post("/shift_report_details/add", data);
   return response.data;
 };
 
-export const editShiftReportDetailApi = async (id: string, data: any) => {
+export const editShiftReportDetailApi = async (
+  id: string,
+  data: EditableShiftReportDetailPayload,
+) => {
   const response = await apiClient.patch(
     `/shift_report_details/${id}/edit`,
     data,

@@ -18,8 +18,23 @@ export type WorksTreeRow =
   | {
       key: string;
       name: string;
+      kind: "uncategorized";
+      children?: WorksTreeRow[];
+    }
+  | {
+      key: string;
+      name: string;
       kind: "work";
       work: IWorksListColumn;
+      children?: never;
+    }
+  | {
+      key: string;
+      name: string;
+      kind: "tree-status";
+      scope: "category" | "uncategorized";
+      categoryId?: string;
+      status: "loading" | "error" | "empty" | "more";
       children?: never;
     };
 
@@ -71,8 +86,8 @@ export const canMoveCategory = (
   const parent = categories.find((item) => item.work_category_id === parentId);
   return Boolean(
     parent &&
-    !parent.deleted &&
-    !getDescendantCategoryIds(categories, categoryId).has(parentId),
+      !parent.deleted &&
+      !getDescendantCategoryIds(categories, categoryId).has(parentId),
   );
 };
 
@@ -86,10 +101,10 @@ export const canMoveWork = (
   );
   return Boolean(
     work.work_id &&
-    categoryId &&
-    category &&
-    !category.deleted &&
-    categoryId !== work.category.work_category_id,
+      categoryId &&
+      category &&
+      !category.deleted &&
+      categoryId !== (work.category?.work_category_id ?? null),
   );
 };
 
@@ -180,6 +195,7 @@ export const buildWorksTree = (
     : null;
   const search = filters.search.trim().toLocaleLowerCase("ru");
   const byCategory = new Map<string, IWorksListColumn[]>();
+  const uncategorizedWorks: IWorksListColumn[] = [];
   works.forEach((work) => {
     const id = work.category?.work_category_id;
     const matchesDeleted =
@@ -187,7 +203,14 @@ export const buildWorksTree = (
       (filters.deletedFilter === "deleted"
         ? Boolean(work.deleted)
         : !work.deleted);
-    if (!id || !matchesDeleted || (scope && !scope.has(id))) return;
+    if (!matchesDeleted) return;
+    if (!id) {
+      if (!search || work.name.toLocaleLowerCase("ru").includes(search)) {
+        uncategorizedWorks.push(work);
+      }
+      return;
+    }
+    if (scope && !scope.has(id)) return;
     const siblings = byCategory.get(id) ?? [];
     siblings.push(work);
     byCategory.set(id, siblings);
@@ -229,7 +252,22 @@ export const buildWorksTree = (
         },
       ];
     });
-  return convert(buildWorkCategoryTree(allCategories));
+  const categoryRows = convert(buildWorkCategoryTree(allCategories));
+  if (!uncategorizedWorks.length) return categoryRows;
+  return [
+    ...categoryRows,
+    {
+      key: "uncategorized",
+      name: "Без категории",
+      kind: "uncategorized" as const,
+      children: uncategorizedWorks.sort(compareNames).map((work) => ({
+        kind: "work",
+        key: `work-${work.key}`,
+        name: work.name,
+        work,
+      })),
+    },
+  ];
 };
 
 export const expandableWorkTreeKeys = (nodes: WorksTreeRow[]): string[] =>

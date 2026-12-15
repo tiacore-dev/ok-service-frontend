@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { Breadcrumb, Card, Layout, Spin, Table } from "antd";
+import { Breadcrumb, Card, Layout, Spin, Table, Tag, Typography } from "antd";
 import Title from "antd/es/typography/Title";
 import { useParams } from "react-router-dom";
 import { useSelector } from "react-redux";
@@ -24,15 +24,22 @@ import {
   useSoftDeleteShiftReportMutation,
 } from "../../hooks/QueryActions/shift-reports/shift-reports.mutations";
 import {
-  useCreateShiftReportDetailMutation,
   useDeleteShiftReportDetailMutation,
   useEditShiftReportDetailMutation,
 } from "../../hooks/QueryActions/shift-reports/shift-reports-details/shift-report-details.mutations";
-import { EditableShiftReportDetailDialog } from "./EditableShiftReportDetailDialog";
+import { useImportShiftReportMutation } from "../../hooks/QueryActions/shift-reports/shift-report-import.mutations";
+import {
+  EditableShiftReportDetailDialog,
+  type SubmittedShiftReportDetail,
+} from "./EditableShiftReportDetailDialog";
 import { useObjectsMap } from "../../queries/objects";
 import { useProjectsMap, useProjectStatQuery } from "../../queries/projects";
-import { useProjectWorksMap } from "../../queries/projectWorks";
-import { useWorksMap } from "../../queries/works";
+import {
+  projectWorksKeys,
+  useProjectWorksMap,
+  useProjectWorksSelectPageFetcher,
+} from "../../queries/projectWorks";
+import { useWorksQuery } from "../../queries/works";
 import { usePlacesQuery } from "../../queries/places";
 import { ShiftReportMaterialsTable } from "./ShiftReportMaterialsTable";
 import { ShiftReportHeader } from "./ShiftReportHeader";
@@ -53,6 +60,9 @@ import {
   getShiftWorkAvailability,
   getUnavailableShiftWorkIds,
 } from "../../utils/shiftWorkAvailability";
+import { formatNumber } from "../../utils/formatNumber";
+import type { AsyncSelectOption } from "../../components/AsyncSelect";
+import type { IProjectWorksList } from "../../interfaces/projectWorks/IProjectWorksList";
 
 export const ShiftReport = () => {
   const currentRole = useSelector(getCurrentRole);
@@ -81,7 +91,7 @@ export const ShiftReport = () => {
   const { mutate: restoreReportMutation } = useRestoreShiftReportMutation();
   const { mutate: hardDeleteReportMutation } =
     useHardDeleteShiftReportMutation();
-  const { mutateAsync: createDetail } = useCreateShiftReportDetailMutation();
+  const { mutateAsync: importShiftReport } = useImportShiftReportMutation();
   const { mutateAsync: editDetail } = useEditShiftReportDetailMutation();
   const { mutate: deleteDetail } = useDeleteShiftReportDetailMutation();
 
@@ -90,6 +100,8 @@ export const ShiftReport = () => {
   const [currentRecord, setCurrentRecord] =
     React.useState<IShiftReportDetailsListColumn | null>(null);
   const [loading, setLoading] = React.useState(false);
+  const saveInProgressRef = React.useRef(false);
+  const importIdempotencyKeyRef = React.useRef<string>();
   const [saveError, setSaveError] = React.useState<string>();
   const [serverBlockedWorkIds, setServerBlockedWorkIds] = React.useState<
     Set<string>
@@ -116,7 +128,6 @@ export const ShiftReport = () => {
     { enabled: Boolean(shiftReportData?.project) },
   );
   const {
-    projectWorks,
     projectWorksMap,
     isPending: projectWorksPending,
     isFetching: projectWorksFetching,
@@ -124,13 +135,32 @@ export const ShiftReport = () => {
   } = useProjectWorksMap(shiftReportData?.project, {
     enabled: Boolean(shiftReportData?.project),
   });
-  const {
-    data: worksData,
-    worksMap,
-    isPending: worksPending,
-    isFetching: worksFetching,
-    isError: worksError,
-  } = useWorksMap();
+  const fetchProjectWorksPage = useProjectWorksSelectPageFetcher(
+    shiftReportData?.project ?? "",
+  );
+  const [worksPageCount, setWorksPageCount] = React.useState(1);
+  const worksQueries = useWorksQuery(
+    Array.from({ length: worksPageCount }, (_, pageIndex) => ({
+      params: {
+        offset: pageIndex * 500,
+        limit: 500,
+        sort_by: "work_id",
+        sort_order: "asc" as const,
+      },
+    })),
+  );
+  const worksData = worksQueries.works;
+  const worksMap = worksQueries.worksMap;
+  const worksPending = worksQueries.isPending;
+  const worksFetching = worksQueries.isFetching;
+  const worksError = worksQueries.isError;
+  const worksTotal = worksQueries.queries[0]?.data?.total ?? 0;
+  React.useEffect(() => {
+    const requiredPageCount = Math.max(1, Math.ceil(worksTotal / 500));
+    if (requiredPageCount !== worksPageCount) {
+      setWorksPageCount(requiredPageCount);
+    }
+  }, [worksPageCount, worksTotal]);
   const performerCategory = shiftReportData
     ? usersMap[shiftReportData.user]?.category
     : undefined;
@@ -235,7 +265,7 @@ export const ShiftReport = () => {
 
   const projectName = projectData?.name;
   const projectLeaderName = projectData
-    ? (usersMap[projectData.project_leader]?.name ?? projectData.project_leader)
+    ? usersMap[projectData.project_leader]?.name ?? projectData.project_leader
     : undefined;
 
   const objectName = React.useMemo(
@@ -245,30 +275,59 @@ export const ShiftReport = () => {
 
   const canSign = !isSigned && currentRole !== RoleId.USER;
 
-  const projectWorksData = React.useMemo(
-    () => projectWorks ?? [],
-    [projectWorks],
+  const getProjectWorkOption = React.useCallback(
+    (projectWork: IProjectWorksList): AsyncSelectOption => {
+      const availability = getShiftWorkAvailability(
+        worksMap[projectWork.work],
+        performerCategory,
+        serverBlockedWorkIds,
+      );
+      return {
+        label: availability.available
+          ? projectWork.project_work_name
+          : `${projectWork.project_work_name} — ${availability.reason}`,
+        value: projectWork.project_work_id ?? "",
+        disabled: !availability.available,
+        title: availability.reason,
+      };
+    },
+    [worksMap, performerCategory, serverBlockedWorkIds],
   );
+  const selectedProjectWorkOption = React.useMemo(() => {
+    if (!currentRecord) return undefined;
+    const projectWorkId =
+      typeof currentRecord.project_work === "string"
+        ? currentRecord.project_work
+        : currentRecord.project_work?.project_work_id;
+    if (!projectWorkId) return undefined;
+    const projectWork = projectWorksMap[projectWorkId];
+    if (projectWork) return getProjectWorkOption(projectWork);
 
-  const projectWorksOptions = React.useMemo(
-    () =>
-      projectWorksData.map((el) => {
-        const availability = getShiftWorkAvailability(
-          worksMap[el.work],
-          performerCategory,
-          serverBlockedWorkIds,
-        );
-        return {
-          label: availability.available
-            ? el.project_work_name
-            : `${el.project_work_name} — ${availability.reason}`,
-          value: el.project_work_id,
-          disabled: !availability.available,
-          title: availability.reason,
-        };
-      }),
-    [projectWorksData, worksMap, performerCategory, serverBlockedWorkIds],
-  );
+    const availability = getShiftWorkAvailability(
+      worksMap[currentRecord.work],
+      performerCategory,
+      serverBlockedWorkIds,
+    );
+    const projectWorkName =
+      typeof currentRecord.project_work === "string"
+        ? currentRecord.project_work
+        : currentRecord.project_work?.name ?? projectWorkId;
+    return {
+      value: projectWorkId,
+      label: availability.available
+        ? projectWorkName
+        : `${projectWorkName} — ${availability.reason}`,
+      disabled: !availability.available,
+      title: availability.reason,
+    };
+  }, [
+    currentRecord,
+    projectWorksMap,
+    getProjectWorkOption,
+    worksMap,
+    performerCategory,
+    serverBlockedWorkIds,
+  ]);
   const validateSelection = React.useCallback(
     (values: { project_work: string; quantity: number }) => {
       if (optionsLoading) return "Подождите загрузки работ";
@@ -368,18 +427,41 @@ export const ShiftReport = () => {
     );
   }, [shiftReportDetails]);
 
+  const savedAllowancesSum = (shiftReportData?.allowances ?? []).reduce(
+    (sum, allowance) => sum + allowance.amount,
+    0,
+  );
+  const allowances = shiftReportData?.allowances ?? [];
+  const hasAllowances = allowances.length > 0;
+  const hasPayrollSummary = Boolean(
+    hasAllowances ||
+      shiftReportData?.night_shift ||
+      shiftReportData?.extreme_conditions ||
+      shiftReportData?.shift_report_payroll_sum != null ||
+      shiftReportDetails.length > 0,
+  );
+  const payrollBaseSum = shiftReportData?.signed
+    ? shiftReportData.shift_report_details_sum ?? totalSum
+    : totalSum;
+  const displayedPayrollSum = shiftReportData?.signed
+    ? shiftReportData.shift_report_payroll_sum ??
+      payrollBaseSum + savedAllowancesSum
+    : payrollBaseSum + savedAllowancesSum;
+
   const edit = React.useCallback((record: IShiftReportDetailsListColumn) => {
     setCurrentRecord(record);
     setModalVisible(true);
   }, []);
 
   const handleSave = React.useCallback(
-    async (values: any) => {
+    async (values: SubmittedShiftReportDetail) => {
       const validationError = validateSelection(values);
       if (validationError) {
         setSaveError(validationError);
         return;
       }
+      if (saveInProgressRef.current) return;
+      saveInProgressRef.current = true;
       try {
         setLoading(true);
         setSaveError(undefined);
@@ -389,21 +471,35 @@ export const ShiftReport = () => {
           if (!projectWork) {
             throw new Error("Работа спецификации не найдена");
           }
-          const row = {
-            ...values,
-            work: projectWork.work,
-            quantity: Number(values.quantity),
-            shift_report: shiftReportData.shift_report_id,
-          };
-
           if (currentRecord) {
+            const row = {
+              project_work: values.project_work,
+              work: projectWork.work,
+              quantity: Number(values.quantity),
+              shift_report: shiftReportData.shift_report_id,
+            };
             await editDetail({
               id: currentRecord.shift_report_detail_id,
               data: row,
             });
           } else {
-            await createDetail(row);
+            await importShiftReport({
+              payload: {
+                shift_report: shiftReportData.shift_report_id,
+                items: [
+                  {
+                    project_work: values.project_work,
+                    quantity: Number(values.quantity),
+                    materials: values.materials,
+                  },
+                ],
+              },
+              projectId: shiftReportData.project,
+              idempotencyKey: (importIdempotencyKeyRef.current ??=
+                crypto.randomUUID()),
+            });
           }
+          importIdempotencyKeyRef.current = undefined;
           setModalVisible(false);
           setCurrentRecord(null);
         }
@@ -418,13 +514,14 @@ export const ShiftReport = () => {
           );
         }
       } finally {
+        saveInProgressRef.current = false;
         setLoading(false);
       }
     },
     [
-      createDetail,
       currentRecord,
       editDetail,
+      importShiftReport,
       projectWorksMap,
       shiftReportData,
       validateSelection,
@@ -471,11 +568,6 @@ export const ShiftReport = () => {
       workRender,
     ],
   );
-
-  const footer = React.useCallback(() => {
-    if (!shiftReportDetails.length) return null;
-    return `Итого по отчету: ${totalSum} руб.`;
-  }, [shiftReportDetails.length, totalSum]);
 
   const handleDeleteShiftReport = React.useCallback(() => {
     if (
@@ -668,8 +760,76 @@ export const ShiftReport = () => {
           dataSource={checkedData}
           columns={columns}
           loading={isDetailsLoading}
-          footer={footer}
           className="shift-report__table"
+          summary={() => {
+            if (!hasPayrollSummary) return null;
+
+            const summaryColSpan = columns.filter(
+              (column) => !column.hidden,
+            ).length;
+
+            return (
+              <Table.Summary>
+                {hasAllowances && (
+                  <>
+                    <Table.Summary.Row>
+                      <Table.Summary.Cell
+                        index={0}
+                        colSpan={summaryColSpan}
+                        className="shift-report__summary-cell"
+                      >
+                        <div className="shift-report__summary-line">
+                          <span>Сумма работ</span>
+                          <span>{formatNumber(payrollBaseSum)}</span>
+                        </div>
+                      </Table.Summary.Cell>
+                    </Table.Summary.Row>
+                    {allowances.map((allowance) => (
+                      <Table.Summary.Row key={allowance.allowance_id}>
+                        <Table.Summary.Cell
+                          index={0}
+                          colSpan={summaryColSpan}
+                          className="shift-report__summary-cell"
+                        >
+                          <div className="shift-report__summary-line">
+                            <span className="shift-report__payroll-allowance-name">
+                              {allowance.name}
+                              <Typography.Text type="secondary">
+                                {allowance.type === "percentage"
+                                  ? `${allowance.value}%`
+                                  : formatNumber(allowance.value)}
+                              </Typography.Text>
+                              {allowance.source === "automatic" && (
+                                <Tag color="blue">По периоду</Tag>
+                              )}
+                              {allowance.source === "manual" && (
+                                <Tag>По спецификации</Tag>
+                              )}
+                            </span>
+                            <span>{`${allowance.amount > 0 ? "+" : ""}${formatNumber(allowance.amount)}`}</span>
+                          </div>
+                        </Table.Summary.Cell>
+                      </Table.Summary.Row>
+                    ))}
+                  </>
+                )}
+                <Table.Summary.Row>
+                  <Table.Summary.Cell
+                    index={0}
+                    colSpan={summaryColSpan}
+                    className="shift-report__summary-cell shift-report__summary-cell--total"
+                  >
+                    <div className="shift-report__summary-line shift-report__summary-line--total">
+                      <span>Итого</span>
+                      <Typography.Text strong>
+                        {formatNumber(displayedPayrollSum)}
+                      </Typography.Text>
+                    </div>
+                  </Table.Summary.Cell>
+                </Table.Summary.Row>
+              </Table.Summary>
+            );
+          }}
         />
 
         <Title level={4} className="shift-report__materials-title">
@@ -678,6 +838,7 @@ export const ShiftReport = () => {
         <ShiftReportMaterialsTable
           shiftReportId={shiftReportData.shift_report_id}
           projectId={shiftReportData.project}
+          shiftReportDetails={shiftReportDetails}
           canManage={canEdit}
           showCheck={currentRole !== RoleId.USER && !isSigned}
           materialStats={projectStat?.material_stats}
@@ -702,15 +863,24 @@ export const ShiftReport = () => {
 
         <EditableShiftReportDetailDialog
           visible={modalVisible}
+          projectId={shiftReportData.project}
           onCancel={() => setModalVisible(false)}
           onSave={handleSave}
           initialValues={detailDialogInitialValues}
-          projectWorksOptions={projectWorksOptions}
+          projectWorksQueryKey={projectWorksKeys.listByProject(
+            shiftReportData.project,
+          )}
+          fetchProjectWorksPage={fetchProjectWorksPage}
+          getProjectWorkOption={getProjectWorkOption}
+          selectedProjectWorkOption={selectedProjectWorkOption}
           loading={loading}
           optionsLoading={optionsLoading}
           optionsError={optionsError}
           saveError={saveError}
-          onValuesChange={() => setSaveError(undefined)}
+          onValuesChange={() => {
+            setSaveError(undefined);
+            importIdempotencyKeyRef.current = undefined;
+          }}
           validateSelection={validateSelection}
         />
       </Content>

@@ -8,6 +8,7 @@ import {
 } from "../../../interfaces/materials/IMaterialsFiltersState";
 
 export interface IMaterialsSettingsState {
+  viewMode: "list" | "tree";
   pagination: TablePaginationConfig;
   filters: Record<string, FilterValue | null>;
   sorter: SorterResult<IMaterialsListColumn>;
@@ -15,6 +16,7 @@ export interface IMaterialsSettingsState {
 }
 
 const initialState: IMaterialsSettingsState = {
+  viewMode: "list",
   pagination: {},
   filters: {},
   sorter: {},
@@ -25,6 +27,9 @@ const materialsSettingsSlice = createSlice({
   name: "materialsSettings",
   initialState,
   reducers: {
+    saveMaterialsViewMode: (state, action: { payload: "list" | "tree" }) => {
+      state.viewMode = action.payload;
+    },
     saveMaterialsTableState: (
       state: IMaterialsSettingsState,
       action: { payload: IMaterialsSettingsState },
@@ -40,6 +45,7 @@ const materialsSettingsSlice = createSlice({
       state.materialsFilters = action.payload;
     },
     clearMaterialsTableState: (state: IMaterialsSettingsState) => {
+      state.viewMode = initialState.viewMode;
       state.pagination = initialState.pagination;
       state.filters = initialState.filters;
       state.sorter = initialState.sorter;
@@ -49,6 +55,7 @@ const materialsSettingsSlice = createSlice({
 });
 
 export const {
+  saveMaterialsViewMode,
   saveMaterialsTableState,
   saveMaterialsFiltersState,
   clearMaterialsTableState,

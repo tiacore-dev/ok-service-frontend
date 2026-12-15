@@ -21,6 +21,7 @@ import {
   useMarkNotificationViewedMutation,
   useRevokeNotificationSubscriptionMutation,
 } from "../../queries/notifications";
+import { getCommentNotificationRoute } from "../../utils/commentNotificationRoute";
 
 export const Notifications = () => {
   const navigate = useNavigate();
@@ -49,17 +50,28 @@ export const Notifications = () => {
     if (!requested || selectedId === requested.notification_id || openingId) {
       return;
     }
+    const commentRoute = getCommentNotificationRoute(requested);
     if (requested.viewed) {
+      if (commentRoute) {
+        navigate(commentRoute, { replace: true });
+        return;
+      }
       setSelectedId(requested.notification_id);
       return;
     }
     setOpeningId(requested.notification_id);
     void markViewed
       .mutateAsync(requested.notification_id)
-      .then(() => setSelectedId(requested.notification_id))
+      .then(() => {
+        if (commentRoute) {
+          navigate(commentRoute, { replace: true });
+          return;
+        }
+        setSelectedId(requested.notification_id);
+      })
       .catch(() => setOpenError("Не удалось открыть уведомление"))
       .finally(() => setOpeningId(undefined));
-  }, [items, openingId, searchParams, selectedId, markViewed]);
+  }, [items, openingId, searchParams, selectedId, markViewed, navigate]);
 
   const formatDate = (value: number | null | undefined) => {
     if (!value) return "—";
@@ -120,6 +132,11 @@ export const Notifications = () => {
                       return;
                     }
                     setOpeningId(undefined);
+                  }
+                  const commentRoute = getCommentNotificationRoute(item);
+                  if (commentRoute) {
+                    navigate(commentRoute);
+                    return;
                   }
                   setSelectedId(item.notification_id);
                   navigate(

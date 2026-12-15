@@ -12,6 +12,9 @@ import {
 } from "antd";
 import * as React from "react";
 import { useNavigate } from "react-router-dom";
+import { useSelector } from "react-redux";
+import { getCurrentRole } from "../../store/modules/auth";
+import { RoleId } from "../../interfaces/roles/IRole";
 import { requestWebPushToken } from "../../notifications/firebase";
 import { subscribeToForegroundMessages } from "../../notifications/firebase";
 import {
@@ -22,9 +25,16 @@ import {
   useRevokeNotificationSubscriptionMutation,
   useUnreadNotificationsCountQuery,
 } from "../../queries/notifications";
+import {
+  getCommentNotificationRoute,
+  getCommentRoute,
+} from "../../utils/commentNotificationRoute";
 
 export const NotificationBell = () => {
   const navigate = useNavigate();
+  const role = useSelector(getCurrentRole);
+  const personalNotificationsPath =
+    role === RoleId.ADMIN ? "/notifications/personal" : "/notifications";
   const [open, setOpen] = React.useState(false);
   const notificationsQuery = useNotificationsQuery({ offset: 0, limit: 5 });
   const countQuery = useUnreadNotificationsCountQuery();
@@ -49,6 +59,7 @@ export const NotificationBell = () => {
       const title = payload.data?.title || "Новое уведомление";
       const text = payload.data?.body || "У вас появилось новое уведомление";
       const notificationId = payload.data?.notification_id;
+      const commentRoute = getCommentRoute(payload.data?.route);
       notificationApi.info({
         key: notificationId,
         message: title,
@@ -67,17 +78,29 @@ export const NotificationBell = () => {
         ),
         placement: "topRight",
         duration: 6,
-        style: { cursor: notificationId ? "pointer" : "default" },
-        onClick: notificationId
-          ? async () => {
-              try {
-                await markViewed.mutateAsync(notificationId);
-                navigate(`/notifications?notification_id=${notificationId}`);
-              } catch {
-                return;
+        style: {
+          cursor: notificationId || commentRoute ? "pointer" : "default",
+        },
+        onClick:
+          notificationId || commentRoute
+            ? async () => {
+                try {
+                  if (notificationId) {
+                    await markViewed.mutateAsync(notificationId);
+                  }
+                  if (commentRoute) {
+                    navigate(commentRoute);
+                    return;
+                  }
+                  if (!notificationId) return;
+                  navigate(
+                    `${personalNotificationsPath}?notification_id=${notificationId}`,
+                  );
+                } catch {
+                  return;
+                }
               }
-            }
-          : undefined,
+            : undefined,
       });
     }).then((cleanup) => {
       unsubscribe = cleanup;
@@ -122,7 +145,14 @@ export const NotificationBell = () => {
       }
     }
     setOpen(false);
-    navigate(`/notifications?notification_id=${notification.notification_id}`);
+    const commentRoute = getCommentNotificationRoute(notification);
+    if (commentRoute) {
+      navigate(commentRoute);
+      return;
+    }
+    navigate(
+      `${personalNotificationsPath}?notification_id=${notification.notification_id}`,
+    );
   };
 
   return (

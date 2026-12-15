@@ -11,6 +11,10 @@ import {
 } from "antd";
 import { InboxOutlined } from "@ant-design/icons";
 import type { UploadFile, UploadProps } from "antd";
+import { AsyncSelect } from "../../components/AsyncSelect";
+import type { AsyncSelectOption } from "../../components/AsyncSelect";
+import type { IWorksList } from "../../interfaces/works/IWorksList";
+import type { IMaterialsList } from "../../interfaces/materials/IMaterialsList";
 import type { IProject } from "../../interfaces/projects/IProject";
 import type {
   IProjectSpecificationImportMaterial,
@@ -19,9 +23,12 @@ import type {
   IProjectSpecificationParseResult,
   IProjectSpecificationUnresolvedItem,
 } from "../../interfaces/projects/IProjectSpecificationImport";
-import { WorkTreeSelect } from "../../components/WorkTreeSelect/WorkTreeSelect";
-import { useWorkTreeSelectData } from "../../hooks/useWorkTreeSelectData";
-import { useMaterialsMap } from "../../queries/materials";
+import { materialsKeys, useMaterialsQuery } from "../../queries/materials";
+import {
+  useWorksByIdsQuery,
+  useWorksQuery,
+  worksKeys,
+} from "../../queries/works";
 import {
   useImportProjectWorksAndMaterialsMutation,
   useParseProjectSpecificationMutation,
@@ -66,10 +73,35 @@ export const ImportProjectSpecification: React.FC<
   const [unresolvedDrafts, setUnresolvedDrafts] = React.useState<
     Record<string, UnresolvedItemDraft>
   >({});
-  const { selectData: workSelectData, worksMap } = useWorkTreeSelectData();
-  const { materials } = useMaterialsMap();
+  const { fetchPage: fetchWorksPage } = useWorksQuery();
+  const { fetchPage: fetchMaterialsPage } = useMaterialsQuery();
+  const parsedWorkIds = React.useMemo(
+    () =>
+      Array.from(
+        new Set(
+          (parsedSpecification?.project_works ?? []).map((work) => work.work),
+        ),
+      ),
+    [parsedSpecification],
+  );
+  const { worksMap } = useWorksByIdsQuery(parsedWorkIds);
   const parseMutation = useParseProjectSpecificationMutation();
   const importMutation = useImportProjectWorksAndMaterialsMutation();
+
+  const getWorkOption = React.useCallback(
+    (work: IWorksList): AsyncSelectOption => ({
+      label: work.name,
+      value: work.work_id ?? "",
+    }),
+    [],
+  );
+  const getMaterialOption = React.useCallback(
+    (material: IMaterialsList): AsyncSelectOption => ({
+      label: material.name,
+      value: material.material_id ?? "",
+    }),
+    [],
+  );
 
   const beforeUpload: UploadProps["beforeUpload"] = (nextFile) => {
     const extension = getFileExtension(nextFile.name);
@@ -334,19 +366,6 @@ export const ImportProjectSpecification: React.FC<
     },
   ];
 
-  const materialOptions = React.useMemo(
-    () =>
-      materials
-        .filter(
-          (material) => !material.deleted && Boolean(material.material_id),
-        )
-        .map((material) => ({
-          label: material.name,
-          value: material.material_id!,
-        })),
-    [materials],
-  );
-
   const unresolvedItems = parsedSpecification?.unresolved_items ?? [];
   const uploadedFileList: UploadFile[] = file
     ? [{ uid: "specification-file", name: file.name, status: "done" }]
@@ -476,29 +495,39 @@ export const ImportProjectSpecification: React.FC<
                           </div>
                           <div className="import-project-specification__unresolved-fields">
                             {isWork ? (
-                              <WorkTreeSelect
-                                data={workSelectData}
+                              <AsyncSelect<IWorksList>
+                                queryKey={worksKeys.list()}
+                                fetchPage={fetchWorksPage}
+                                getOption={getWorkOption}
+                                pageSize={100}
                                 allowClear
                                 placeholder="Выберите работу из справочника"
                                 value={draft?.catalogId}
                                 onChange={(catalogId) =>
                                   updateUnresolvedDraft(record.key, {
-                                    catalogId,
+                                    catalogId:
+                                      typeof catalogId === "string"
+                                        ? catalogId
+                                        : undefined,
                                   })
                                 }
                                 className="import-project-specification__catalog-field"
                               />
                             ) : (
-                              <Select
+                              <AsyncSelect<IMaterialsList>
+                                queryKey={materialsKeys.list()}
+                                fetchPage={fetchMaterialsPage}
+                                getOption={getMaterialOption}
+                                pageSize={100}
                                 allowClear
-                                showSearch
-                                optionFilterProp="label"
                                 placeholder="Выберите материал из справочника"
-                                options={materialOptions}
                                 value={draft?.catalogId}
-                                onChange={(catalogId?: string) =>
+                                onChange={(catalogId) =>
                                   updateUnresolvedDraft(record.key, {
-                                    catalogId,
+                                    catalogId:
+                                      typeof catalogId === "string"
+                                        ? catalogId
+                                        : undefined,
                                   })
                                 }
                                 className="import-project-specification__catalog-field"

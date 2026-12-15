@@ -14,6 +14,7 @@ import {
   fetchObjects,
   updateObject,
   type EditableObjectPayload,
+  type ObjectsQueryParams,
 } from "../api/objects.api";
 import type { IObject } from "../interfaces/objects/IObject";
 import type { IObjectsList } from "../interfaces/objects/IObjectsList";
@@ -28,12 +29,18 @@ type ObjectsQueryOptions<TData> = Omit<
 
 export const useObjectsQuery = <TData = IObjectsList[]>(
   options?: ObjectsQueryOptions<TData>,
-): UseQueryResult<TData, Error> =>
-  useQuery({
-    queryKey: objectsKeys.list(),
-    queryFn: fetchObjects,
+  params: ObjectsQueryParams = {},
+): UseQueryResult<TData, Error> => {
+  const projectLeaderIds = [...(params.projectLeaderIds ?? [])].sort();
+
+  return useQuery({
+    queryKey: objectsKeys.list(
+      projectLeaderIds.length ? { projectLeaderIds } : undefined,
+    ),
+    queryFn: () => fetchObjects({ projectLeaderIds }),
     ...options,
   });
+};
 
 type ObjectQueryOptions<TData> = Omit<
   UseQueryOptions<IObject, Error, TData>,

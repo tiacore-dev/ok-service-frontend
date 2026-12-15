@@ -7,8 +7,6 @@ import { useObjectsMap } from "../../queries/objects";
 import { useProjectsMap } from "../../queries/projects";
 import { useShiftReportQuery } from "../../hooks/QueryActions/shift-reports/shift-reports.query";
 import { useShiftReportDetailsQuery } from "../../hooks/QueryActions/shift-reports/shift-reports-details/shift-report-details.query";
-import { useProjectWorksMap } from "../../queries/projectWorks";
-import { useWorksMap } from "../../queries/works";
 
 interface IExportedData {
   number: number;
@@ -43,21 +41,6 @@ export const DownloadShiftReport: React.FC<DownloadProps> = ({
   const { projectsMap } = useProjectsMap();
   const { objectsMap } = useObjectsMap();
   const { usersMap } = useUsersMap();
-  const { worksMap } = useWorksMap();
-  const { projectWorks: projectWorksData } = useProjectWorksMap(
-    shiftReportData?.project,
-    { enabled: Boolean(shiftReportData?.project) },
-  );
-
-  // Создаем маппинг project_work_id -> project_work_name
-  const projectWorksNameMap = React.useMemo(() => {
-    const map: Record<string, string> = {};
-    (projectWorksData ?? []).forEach((item) => {
-      map[item.project_work_id] = item.project_work_name;
-    });
-    return map;
-  }, [projectWorksData]);
-
   const exportedData: IExportedData[] = React.useMemo(() => {
     if (!shiftReportData) return [];
 
@@ -83,11 +66,11 @@ export const DownloadShiftReport: React.FC<DownloadProps> = ({
 
     return shiftReportDetailsData.map((detail) => ({
       project_work: detail.project_work?.name || "",
-      work: worksMap[detail.work]?.name || "",
+      work: detail.work_info?.name ?? detail.work,
       quantity: detail.quantity,
       sum: detail.summ,
     }));
-  }, [shiftReportDetailsData, worksMap, projectWorksNameMap]);
+  }, [shiftReportDetailsData]);
 
   const exportToCSV = React.useCallback(() => {
     if (!shiftReportData) return;

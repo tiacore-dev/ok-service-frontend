@@ -5,13 +5,21 @@
   bottom: 0;
   z-index: 1000;
   width: 100%;
+  box-sizing: border-box;
   height: calc(var(--app-footer-height) + env(safe-area-inset-bottom, 0px));
   padding: 8px 12px calc(8px + env(safe-area-inset-bottom, 0px));
   background-color: #fff;
   border-top: 1px solid #f0f0f0;
 }
 
+.app-footer .ant-flex {
+  width: 100%;
+  min-width: 0;
+}
+
 .app-footer__item {
+  flex: 1 1 0;
+  min-width: 0;
   text-align: center;
 }
 
@@ -20,5 +28,10 @@
 }
 
 .app-footer__label {
+  display: block;
+  width: 100%;
   font-size: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }

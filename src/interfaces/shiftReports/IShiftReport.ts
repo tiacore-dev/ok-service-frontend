@@ -1,3 +1,5 @@
+import type { IShiftReportAllowance } from "../allowances/IAllowance";
+
 export interface IShiftReportUser {
   id: string;
   login: string;
@@ -20,6 +22,11 @@ export interface IShiftReport {
   deleted?: boolean;
   leave_id?: string;
   shift_report_details_sum?: number;
+  allowances?: IShiftReportAllowance[];
+  shift_report_allowances_percentage_sum?: number;
+  shift_report_allowances_fixed_sum?: number;
+  shift_report_allowances_sum?: number;
+  shift_report_payroll_sum?: number;
   lng_start?: number;
   ltd_start?: number;
   lng_end?: number;
@@ -68,3 +75,16 @@ export interface ShiftReportApiResponse {
   msg: string;
   shift_report: IShiftReport;
 }
+
+export type IShiftReportWritePayload = Omit<
+  IShiftReport,
+  | "shift_report_id"
+  | "number"
+  | "allowances"
+  | "night_shift"
+  | "extreme_conditions"
+> & {
+  allowances?: string[];
+  night_shift?: boolean;
+  extreme_conditions?: boolean;
+};

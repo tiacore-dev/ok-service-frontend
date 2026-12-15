@@ -45,6 +45,48 @@ export interface IAdminNotificationsVariables {
   limit?: number;
 }
 
+export interface IAdminMailingsVariables {
+  offset?: number;
+  limit?: number;
+  search?: string;
+  recipient_id?: string;
+  date_from?: number;
+  date_to?: number;
+}
+
+export interface IAdminMailing {
+  mailing_id: string;
+  notification_type: string;
+  title: string;
+  text: string;
+  created_at: number;
+  author_id: string | null;
+  author_name: string | null;
+  total_count: number;
+  read_count: number;
+  unread_count: number;
+}
+
+export interface IAdminMailingsResponse {
+  items: IAdminMailing[];
+  offset: number;
+  limit: number;
+}
+
+export interface IAdminMailingRecipient {
+  notification_id: string;
+  user_id: string;
+  user_name: string;
+  viewed: boolean;
+  viewed_at: number | null;
+}
+
+export interface IAdminMailingRecipientsResponse {
+  items: IAdminMailingRecipient[];
+  offset: number;
+  limit: number;
+}
+
 export interface IAdminSubscriptionsVariables {
   userId: string;
   offset?: number;

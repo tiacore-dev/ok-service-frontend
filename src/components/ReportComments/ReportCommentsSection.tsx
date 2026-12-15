@@ -17,8 +17,27 @@ export const ReportCommentsSection = ({
   canCreate = false,
 }: Props) => {
   const [editingComment, setEditingComment] = React.useState<IReportComment>();
+  const sectionRef = React.useRef<HTMLElement>(null);
+
+  React.useEffect(() => {
+    if (window.location.hash !== "#comments") return;
+
+    const frame = window.requestAnimationFrame(() => {
+      sectionRef.current?.scrollIntoView({
+        behavior: "smooth",
+        block: "start",
+      });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [kind, parentId]);
+
   return (
-    <section className="report-comments-section">
+    <section
+      id="comments"
+      ref={sectionRef}
+      className="report-comments-section"
+      style={{ scrollMarginTop: 16 }}
+    >
       <Typography.Title level={4} className="report-comments-section__title">
         Комментарии
       </Typography.Title>

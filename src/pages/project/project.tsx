@@ -6,7 +6,9 @@ import {
   Button,
   Card,
   Checkbox,
+  Dropdown,
   Layout,
+  Modal,
   Popconfirm,
   Select,
   Space,
@@ -19,19 +21,19 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
 import { isMobile } from "../../utils/isMobile";
 import { formatNumber } from "../../utils/formatNumber";
+import { getApiErrorMessage } from "../../utils/getApiErrorMessage";
 import { EditableProjectDialog } from "../../components/ActionDialogs/EditableProjectDialog/EditableProjectDialog";
 import { DeleteProjectDialog } from "../../components/ActionDialogs/DeleteProjectDialog";
 import type { IProjectWorksListColumn } from "../../interfaces/projectWorks/IProjectWorksList";
 import { useUsersMap } from "../../queries/users";
 import { useObjectsMap } from "../../queries/objects";
-import { DeleteTwoTone, EditTwoTone } from "@ant-design/icons";
+import { DeleteTwoTone, EditTwoTone, MoreOutlined } from "@ant-design/icons";
 import { getCurrentRole, getCurrentUserId } from "../../store/modules/auth";
 import { RoleId } from "../../interfaces/roles/IRole";
 import { ImportProjectWorks } from "./ImportProjectWorks";
 import { ImportProjectSpecification } from "./ImportProjectSpecification";
 import { EditableProjectWorkDialog } from "./EditableProjectWorkDialog";
 import { ProjectMaterialsTable } from "./ProjectMaterialsTable";
-import { useWorksMap } from "../../queries/works";
 import {
   useDeleteProjectMutation,
   useProjectQuery,
@@ -51,6 +53,7 @@ import { defaultProjectWorksFiltersState } from "../../interfaces/projectWorks/I
 import { saveProjectWorksFiltersState } from "../../store/modules/settings/projectWorks";
 import { ProjectPlaces } from "./ProjectPlaces";
 import { ProjectAcceptances } from "./ProjectAcceptances";
+import { ProjectAllowances } from "./ProjectAllowances";
 import type { IState } from "../../store/modules";
 import { ObjectStatusId } from "../../interfaces/objectStatuses/IObjectStatus";
 import { useAcceptancesQuery } from "../../queries/acceptances";
@@ -93,8 +96,6 @@ export const Project = () => {
   const isProjectLoading = isProjectPending || isProjectFetching;
   const projectWorksLoading = isProjectWorksPending || isProjectWorksFetching;
   const projectWorksList = projectWorks ?? [];
-  const { worksMap } = useWorksMap();
-
   const projectWorksData: IProjectWorksListColumn[] = React.useMemo(
     () =>
       projectWorksList.map((doc) => ({
@@ -125,20 +126,20 @@ export const Project = () => {
   );
 
   const workOptions = React.useMemo(() => {
-    return Object.values(worksMap)
-      .map((work) =>
-        work?.work_id
-          ? {
-              label: work.name,
-              value: work.work_id,
-            }
-          : null,
-      )
-      .filter(
-        (option): option is { label: string; value: string } =>
-          option !== null && option.value !== "",
-      );
-  }, [worksMap]);
+    const worksById = new Map<string, string>();
+
+    projectWorksData.forEach((projectWork) => {
+      const workInfo = projectWork.work_info;
+      if (workInfo?.id && !worksById.has(workInfo.id)) {
+        worksById.set(workInfo.id, workInfo.name);
+      }
+    });
+
+    return Array.from(worksById, ([value, label]) => ({ value, label })).sort(
+      (a, b) =>
+        a.label.localeCompare(b.label, undefined, { sensitivity: "base" }),
+    );
+  }, [projectWorksData]);
 
   const filteredProjectWorksData: IProjectWorksListColumn[] =
     React.useMemo(() => {
@@ -146,9 +147,7 @@ export const Project = () => {
 
       const filtered = projectWorksData.filter((item) => {
         const name = item.project_work_name?.toLowerCase() ?? "";
-        const workName = item.work
-          ? worksMap[item.work]?.name?.toLowerCase() ?? ""
-          : "";
+        const workName = item.work_info?.name?.toLowerCase() ?? "";
         const matchesSearch = searchValue
           ? name.includes(searchValue) || workName.includes(searchValue)
           : true;
@@ -183,7 +182,7 @@ export const Project = () => {
             );
         }
       });
-    }, [projectWorksData, projectWorksFilters, worksMap]);
+    }, [projectWorksData, projectWorksFilters]);
 
   const isAdmin = currentRole === RoleId.ADMIN;
   const canViewPayrollPlan = isAdmin || currentRole === RoleId.MANAGER;
@@ -335,10 +334,13 @@ export const Project = () => {
           duration: 2,
         });
       } catch (error) {
-        const description =
-          error instanceof Error
-            ? error.message
-            : "Не удалось удалить работу спецификации";
+        const errorMessage = getApiErrorMessage(
+          error,
+          "Не удалось удалить работу спецификации",
+        );
+        const description = /project material.*linked to it/i.test(errorMessage)
+          ? "Сначала отвяжите материалы от работы"
+          : errorMessage;
         notificationApi?.error({
           message: "Ошибка",
           description,
@@ -432,6 +434,8 @@ export const Project = () => {
     setEditingRecord(null);
   };
 
+  const mobile = isMobile();
+
   const columns = [
     {
       title: "Наименование",
@@ -442,10 +446,8 @@ export const Project = () => {
       title: "Работа",
       dataIndex: "work",
       key: "work",
-      render: (value: string) => {
-        const work = worksMap[value];
-        return work?.name || value;
-      },
+      render: (value: string, record: IProjectWorksListColumn) =>
+        record.work_info?.name ?? value,
     },
     {
       title: "Цена",
@@ -487,7 +489,7 @@ export const Project = () => {
           {
             title: "Действия",
             dataIndex: "operation",
-            width: isMobile() ? undefined : "116px",
+            width: mobile ? undefined : "116px",
             render: (_: string, record: IProjectWorksListColumn) => (
               <Space>
                 <Button
@@ -542,7 +544,7 @@ export const Project = () => {
         <Content className="project__content">
           <Title level={3}>{projectData.name}</Title>
           <Space
-            direction={isMobile() ? "vertical" : "horizontal"}
+            direction={mobile ? "vertical" : "horizontal"}
             size="small"
             className="project__header-actions"
           >
@@ -608,7 +610,7 @@ export const Project = () => {
             <>
               {canEdit && (
                 <Space
-                  direction={isMobile() ? "vertical" : "horizontal"}
+                  direction={mobile ? "vertical" : "horizontal"}
                   className="project__actions"
                 >
                   <Button onClick={handleAdd} type="primary">
@@ -639,14 +641,122 @@ export const Project = () => {
                 onFiltersChange={handleProjectWorksFiltersChange}
                 workOptions={workOptions}
               />
-              <Table
-                bordered={!isMobile()}
-                pagination={false}
-                dataSource={filteredProjectWorksData}
-                columns={columns}
-                loading={isLoading}
-                className="project__table"
-              />
+              {mobile ? (
+                <Spin spinning={isLoading}>
+                  <div className="project__work-cards">
+                    {filteredProjectWorksData.length ? (
+                      filteredProjectWorksData.map((record) => {
+                        const actionsDisabled =
+                          currentRole === RoleId.PROJECT_LEADER &&
+                          record.signed;
+
+                        return (
+                          <article
+                            className="project__work-card"
+                            key={record.project_work_id}
+                          >
+                            <div className="project__work-card-heading">
+                              <div className="project__work-card-names">
+                                <strong>
+                                  {record.project_work_name || "—"}
+                                </strong>
+                                <span>
+                                  {record.work_info?.name ?? record.work ?? "—"}
+                                </span>
+                              </div>
+                              {canEdit && (
+                                <Dropdown
+                                  trigger={["click"]}
+                                  menu={{
+                                    items: [
+                                      {
+                                        key: "edit",
+                                        label: "Редактировать",
+                                        disabled: actionsDisabled,
+                                      },
+                                      {
+                                        key: "delete",
+                                        label: "Удалить",
+                                        danger: true,
+                                        disabled: actionsDisabled,
+                                      },
+                                    ],
+                                    onClick: ({ key }) => {
+                                      if (key === "edit") handleEdit(record);
+                                      if (key === "delete") {
+                                        Modal.confirm({
+                                          title: "Удалить запись?",
+                                          okText: "Удалить",
+                                          cancelText: "Отмена",
+                                          okButtonProps: { danger: true },
+                                          onOk: () =>
+                                            handleDelete(
+                                              record.project_work_id,
+                                            ),
+                                        });
+                                      }
+                                    },
+                                  }}
+                                >
+                                  <Button
+                                    type="text"
+                                    aria-label="Действия с работой"
+                                    icon={<MoreOutlined />}
+                                  />
+                                </Dropdown>
+                              )}
+                            </div>
+                            <div className="project__work-card-details">
+                              <span>
+                                Цена:{" "}
+                                {record.price == null
+                                  ? "—"
+                                  : formatNumber(record.price)}
+                              </span>
+                              <span>
+                                Количество:{" "}
+                                {formatNumber(Number(record.quantity ?? 0))}
+                              </span>
+                              <span>
+                                Сумма:{" "}
+                                {record.summ == null
+                                  ? "—"
+                                  : formatNumber(record.summ)}
+                              </span>
+                            </div>
+                            <label className="project__work-card-signed">
+                              <Checkbox
+                                checked={Boolean(record.signed)}
+                                disabled={!canEdit}
+                                onChange={(event) =>
+                                  handleSignedChange(
+                                    record,
+                                    event.target.checked,
+                                  )
+                                }
+                              />
+                              Согласовано
+                            </label>
+                          </article>
+                        );
+                      })
+                    ) : (
+                      <div className="project__work-cards-empty">
+                        {isLoading ? null : "Нет записей по выбранным условиям"}
+                      </div>
+                    )}
+                  </div>
+                </Spin>
+              ) : (
+                <Table
+                  bordered
+                  pagination={false}
+                  dataSource={filteredProjectWorksData}
+                  columns={columns}
+                  loading={isLoading}
+                  className="project__table"
+                />
+              )}
             </>
           )}
           {currentRole !== RoleId.USER && (
@@ -655,6 +765,12 @@ export const Project = () => {
               objectId={projectData.object}
               canAdd={canEdit}
               canDelete={isAdmin}
+            />
+          )}
+          {canManageProject && (
+            <ProjectAllowances
+              projectId={projectData.project_id}
+              canManage={canEdit}
             />
           )}
           {(isAdmin ||

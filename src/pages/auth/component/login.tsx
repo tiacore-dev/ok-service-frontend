@@ -6,6 +6,7 @@ import { useApi } from "../../../hooks/useApi";
 import { getApiErrorMessage } from "../../../utils/getApiErrorMessage";
 import { ILoginData } from "../../../hooks/useAuth";
 import { authlogin } from "../../../store/modules/auth";
+import { clearRefreshedAuthTokens } from "../../../store/modules/authTokenSync";
 import Title from "antd/es/typography/Title";
 import { IUser } from "../../../interfaces/users/IUser";
 import { useloadSourse } from "../../../components/App/App";
@@ -41,6 +42,7 @@ export const Login = () => {
           authLoginResponse.access_token,
         );
 
+        clearRefreshedAuthTokens();
         dispatch(
           authlogin({
             user_id: authLoginResponse.user_id,

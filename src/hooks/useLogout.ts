@@ -7,6 +7,7 @@ import { useNavigate } from "react-router-dom";
 import { logout } from "../api/auth.api";
 import { IState } from "../store/modules";
 import { authlogout } from "../store/modules/auth";
+import { clearRefreshedAuthTokens } from "../store/modules/authTokenSync";
 
 export const useLogout = () => {
   const dispatch = useDispatch();
@@ -16,6 +17,7 @@ export const useLogout = () => {
   const [isLoggingOut, setIsLoggingOut] = React.useState(false);
 
   const clearLocalAuth = React.useCallback(() => {
+    clearRefreshedAuthTokens();
     dispatch(authlogout());
     queryClient.clear();
     navigate("/login", { replace: true });

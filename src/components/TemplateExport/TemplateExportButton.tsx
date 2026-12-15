@@ -21,6 +21,9 @@ interface IServerExportForm {
 interface TemplateExportButtonProps {
   templateType: string;
   title: string;
+  buttonText?: string;
+  buttonIcon?: React.ReactNode;
+  fixedFormat?: OutputFormat;
   parameters?: Record<string, unknown>;
   getParameters?: (values: IServerExportForm) => Record<string, unknown>;
   parameterFields?: React.ReactNode;
@@ -62,6 +65,9 @@ const getBlobErrorMessage = async (blob: Blob) => {
 export const TemplateExportButton = ({
   templateType,
   title,
+  buttonText = "Серверный экспорт",
+  buttonIcon = <PrinterOutlined />,
+  fixedFormat,
   parameters,
   getParameters,
   parameterFields,
@@ -90,7 +96,7 @@ export const TemplateExportButton = ({
     const defaultTemplate = templates.find((template) => template.is_default);
     form.setFieldsValue({
       templateId: defaultTemplate?.id ?? templates[0]?.id,
-      format: "template",
+      format: fixedFormat ?? "template",
     });
     setIsOpen(true);
   };
@@ -98,7 +104,8 @@ export const TemplateExportButton = ({
   const handleExport = async () => {
     try {
       const values = await form.validateFields();
-      const { templateId, format } = values;
+      const { templateId } = values;
+      const format = fixedFormat ?? values.format;
       const response = await generateMutation.mutateAsync({
         template_id: templateId,
         template_type: templateType,
@@ -143,11 +150,11 @@ export const TemplateExportButton = ({
             <Button
               block={menuItem}
               type={menuItem ? "text" : "default"}
-              icon={<PrinterOutlined />}
+              icon={buttonIcon}
               onClick={openModal}
               disabled={disabled}
             >
-              Серверный экспорт
+              {buttonText}
             </Button>
           </span>
         </Tooltip>
@@ -155,11 +162,11 @@ export const TemplateExportButton = ({
         <Button
           block={menuItem}
           type={menuItem ? "text" : "default"}
-          icon={<PrinterOutlined />}
+          icon={buttonIcon}
           onClick={openModal}
           disabled={disabled}
         >
-          Серверный экспорт
+          {buttonText}
         </Button>
       )}
       <Modal
@@ -192,15 +199,17 @@ export const TemplateExportButton = ({
                 }))}
               />
             </Form.Item>
-            <Form.Item label="Формат" name="format" initialValue="template">
-              <Select
-                options={[
-                  { value: "template", label: "По настройке шаблона" },
-                  { value: "pdf", label: "PDF" },
-                  { value: "source", label: "Исходный DOCX/XLSX" },
-                ]}
-              />
-            </Form.Item>
+            {!fixedFormat && (
+              <Form.Item label="Формат" name="format" initialValue="template">
+                <Select
+                  options={[
+                    { value: "template", label: "По настройке шаблона" },
+                    { value: "pdf", label: "PDF" },
+                    { value: "source", label: "Исходный DOCX/XLSX" },
+                  ]}
+                />
+              </Form.Item>
+            )}
             {parameterFields}
           </Form>
         )}

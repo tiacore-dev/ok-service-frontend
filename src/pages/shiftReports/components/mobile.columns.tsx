@@ -49,6 +49,11 @@ export const shiftReportsMobileColumns = (
           <div>Спецификация: {projectName}</div>
           <div>Прораб: {leaderName}</div>
           <div>
+            Начислено:{" "}
+            {record.shift_report_payroll_sum ?? record.shift_report_details_sum}{" "}
+            ₽
+          </div>
+          <div>
             Комментарий: {record.comment ? formatComment(record.comment) : "-"}
           </div>
 

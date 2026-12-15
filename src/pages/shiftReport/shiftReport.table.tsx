@@ -18,7 +18,10 @@ interface CreateShiftReportColumnsParams {
   mobile: boolean;
   onEdit: (record: ShiftReportDetailsTableRow) => void;
   onDelete: (key: string) => void;
-  workNameById: (workId: string) => string | undefined;
+  workNameById: (
+    workId: string,
+    record: ShiftReportDetailsTableRow,
+  ) => string | undefined;
 }
 
 export const createShiftReportColumns = (
@@ -48,7 +51,8 @@ export const createShiftReportColumns = (
       title: "Работа",
       dataIndex: "work",
       key: "work",
-      render: workNameById,
+      render: (workId: string, record: ShiftReportDetailsTableRow) =>
+        record.work_info?.name ?? workNameById(workId, record),
     },
     {
       title: "Количество",

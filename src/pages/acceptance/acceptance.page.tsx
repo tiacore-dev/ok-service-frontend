@@ -42,7 +42,6 @@ import {
 } from "../../queries/projects";
 import { useProjectWorksMap } from "../../queries/projectWorks";
 import { useObjectStatsDetailsQuery } from "../../queries/objectStats";
-import { useWorksMap } from "../../queries/works";
 import { useUsersMap } from "../../queries/users";
 import { getCurrentRole, getCurrentUserId } from "../../store/modules/auth";
 import { dateFormat, dateTimeFormat } from "../../utils/dateConverter";
@@ -115,7 +114,6 @@ export const Acceptance = () => {
     useProjectWorksMap(acceptance?.project_id, {
       enabled: Boolean(acceptance?.project_id),
     });
-  const { worksMap } = useWorksMap();
   const { usersMap } = useUsersMap();
   const deleteMutation = useDeleteAcceptanceMutation();
   const updateMutation = useUpdateAcceptanceMutation();
@@ -138,6 +136,15 @@ export const Acceptance = () => {
     });
     return quantities;
   }, [relations]);
+  const relationWorkNamesById = React.useMemo(() => {
+    const names = new Map<string, string>();
+    relations.forEach((relation) => {
+      if (relation.work_info?.name) {
+        names.set(relation.work_id, relation.work_info.name);
+      }
+    });
+    return names;
+  }, [relations]);
   const specificationWorks = React.useMemo(() => {
     const works = new Map<
       string,
@@ -148,13 +155,16 @@ export const Acceptance = () => {
       if (!projectWork.work || works.has(projectWork.work)) return;
       works.set(projectWork.work, {
         workId: projectWork.work,
-        name: worksMap[projectWork.work]?.name ?? projectWork.project_work_name,
+        name:
+          projectWork.work_info?.name ??
+          relationWorkNamesById.get(projectWork.work) ??
+          projectWork.project_work_name,
         specificationQuantity: Number(projectWork.quantity ?? 0),
       });
     });
 
     return Array.from(works.values());
-  }, [projectWorks, worksMap]);
+  }, [projectWorks, relationWorkNamesById]);
   const workQuantitiesByWorkId = React.useMemo(
     () =>
       new Map<

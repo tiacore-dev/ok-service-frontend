@@ -3,6 +3,9 @@
 }
 
 .header {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
   align-items: center;
 
   &__logo {
@@ -90,6 +93,9 @@
 }
 
 .app-layout {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
   padding: 0 16px;
   min-height: calc(100vh - 70px);
   overflow-x: auto;
@@ -159,6 +165,30 @@
 }
 
 @media (max-width: 768px) {
+  .header {
+    max-width: 100vw;
+    padding: 0 12px;
+    gap: 8px;
+  }
+
+  .header__logo-button,
+  .header__user {
+    flex: 0 0 auto;
+  }
+
+  .header__logo {
+    height: 40px;
+    margin: auto 4px;
+  }
+
+  .header__user {
+    gap: 8px;
+  }
+
+  .app-layout--mobile {
+    max-width: 100vw;
+  }
+
   .notifications-page {
     height: auto;
     padding: 0 8px 12px !important;

@@ -5,7 +5,11 @@ import type { IProjectMaterialsList } from "../interfaces/projectMaterials/IProj
 export interface EditableProjectMaterialPayload
   extends Omit<
     IProjectMaterial,
-    "project_material_id" | "created_at" | "created_by"
+    | "project_material_id"
+    | "created_at"
+    | "created_by"
+    | "material_info"
+    | "project_work_info"
   > {}
 
 export const fetchProjectMaterials = async (

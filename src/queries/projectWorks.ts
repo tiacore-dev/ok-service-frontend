@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useCallback, useMemo } from "react";
 import {
   useMutation,
   useQuery,
@@ -12,6 +12,7 @@ import {
   createProjectWorks,
   deleteProjectWork,
   fetchProjectWorks,
+  fetchProjectWorksPage,
   updateProjectWork,
   type EditableProjectWorkPayload,
 } from "../api/project-works.api";
@@ -42,6 +43,34 @@ export const useProjectWorksQuery = <TData = IProjectWorksList[]>(
     queryFn: () => fetchProjectWorks(projectId),
     ...options,
   });
+
+export const useProjectWorksSelectPageFetcher = (projectId: string) =>
+  useCallback(
+    async ({
+      search,
+      offset,
+      limit,
+    }: {
+      search: string;
+      offset: number;
+      limit: number;
+    }) => {
+      const response = await fetchProjectWorksPage({
+        project: projectId,
+        project_work_name: search,
+        offset,
+        limit,
+        sort_by: "created_at",
+        sort_order: "desc",
+      });
+      return {
+        items: response.project_works.filter((work) =>
+          Boolean(work.project_work_id),
+        ),
+      };
+    },
+    [projectId],
+  );
 
 export const useProjectWorksMap = (
   projectId?: string,

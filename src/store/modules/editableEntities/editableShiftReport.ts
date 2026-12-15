@@ -2,8 +2,9 @@ import { createSlice } from "@reduxjs/toolkit";
 import { IShiftReport } from "../../../interfaces/shiftReports/IShiftReport";
 
 export interface IEditableShiftReportState
-  extends Omit<IShiftReport, "shift_report_id" | "number"> {
+  extends Omit<IShiftReport, "shift_report_id" | "number" | "allowances"> {
   sent: boolean;
+  allowance_ids: string[];
 }
 
 const initialState: IEditableShiftReportState = {
@@ -23,6 +24,7 @@ const initialState: IEditableShiftReportState = {
   ltd_end: undefined,
   distance_start: undefined,
   distance_end: undefined,
+  allowance_ids: [],
 };
 
 const setShiftReportData = (
@@ -45,6 +47,11 @@ const setShiftReportData = (
   state.ltd_end = shiftReportData.ltd_end;
   state.distance_start = shiftReportData.distance_start;
   state.distance_end = shiftReportData.distance_end;
+  state.allowance_ids =
+    ("allowances" in shiftReportData
+      ? shiftReportData.allowances
+          .map((allowance) => allowance.allowance_id)
+      : undefined) ?? [];
   state.sent = false;
 };
 
@@ -89,7 +96,17 @@ const editableShiftReportSlice = createSlice({
       state: IEditableShiftReportState,
       action: { payload: string },
     ) => {
+      if (state.project === action.payload) {
+        return;
+      }
       state.project = action.payload;
+      state.allowance_ids = [];
+    },
+    setAllowanceIds: (
+      state: IEditableShiftReportState,
+      action: { payload: string[] },
+    ) => {
+      state.allowance_ids = action.payload;
     },
     setComment: (
       state: IEditableShiftReportState,
@@ -102,12 +119,6 @@ const editableShiftReportSlice = createSlice({
       state.signed = !state.signed;
     },
 
-    toggleNightShift: (state: IEditableShiftReportState) => {
-      state.night_shift = !state.night_shift;
-    },
-    toggleExtremeConditions: (state: IEditableShiftReportState) => {
-      state.extreme_conditions = !state.extreme_conditions;
-    },
     toggleShortShift: (state: IEditableShiftReportState) => {
       state.short_shift = !state.short_shift;
     },

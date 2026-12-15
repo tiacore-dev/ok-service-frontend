@@ -5,12 +5,14 @@ import {
   InputNumber,
   Modal,
   Popconfirm,
-  Select,
   Space,
   Table,
 } from "antd";
 import { DeleteTwoTone, EditTwoTone } from "@ant-design/icons";
 import { isMobile } from "../../utils/isMobile";
+import { AsyncSelect } from "../../components/AsyncSelect";
+import type { IMaterialsList } from "../../interfaces/materials/IMaterialsList";
+import type { IWorksList } from "../../interfaces/works/IWorksList";
 import type { IWorkMaterialRelationsListColumn } from "../../interfaces/workMaterialRelations/IWorkMaterialRelationsList";
 import {
   useCreateWorkMaterialRelationMutation,
@@ -18,22 +20,23 @@ import {
   useUpdateWorkMaterialRelationMutation,
   useWorkMaterialRelationsQuery,
 } from "../../queries/workMaterialRelations";
-import { useWorksMap } from "../../queries/works";
-import { useMaterialsMap } from "../../queries/materials";
+import { useWorksQuery, worksKeys } from "../../queries/works";
+import { materialsKeys, useMaterialsQuery } from "../../queries/materials";
 import { NotificationContext } from "../../contexts/NotificationContext";
-import { selectFilterHandler } from "../../utils/selectFilterHandler";
 import "./WorkMaterialRelationsTable.less";
 
 interface WorkMaterialRelationsTableProps {
   materialId?: string;
   workId?: string;
   canManage: boolean;
+  canCreate?: boolean;
 }
 
 export const WorkMaterialRelationsTable = ({
   materialId,
   workId,
   canManage,
+  canCreate = canManage,
 }: WorkMaterialRelationsTableProps) => {
   const [form] = Form.useForm<{
     work?: string;
@@ -74,37 +77,23 @@ export const WorkMaterialRelationsTable = ({
     [relations],
   );
 
-  const { works, worksMap } = useWorksMap();
-  const { materials, materialsMap } = useMaterialsMap();
-
-  const worksOptions = React.useMemo(
-    () =>
-      works
-        .filter((work) => Boolean(work.work_id))
-        .map((work) => ({
-          label: work.name,
-          value: work.work_id as string,
-          deleted: work.deleted,
-        })),
-    [works],
+  const { fetchPage: fetchWorksPage } = useWorksQuery();
+  const { fetchPage: fetchMaterialsPage } = useMaterialsQuery();
+  const getWorkOption = React.useCallback(
+    (work: IWorksList) => ({
+      value: work.work_id ?? "",
+      label: work.name,
+      title: work.name,
+    }),
+    [],
   );
-
-  const materialsOptions = React.useMemo(
-    () =>
-      materials
-        .filter((material) => Boolean(material.material_id))
-        .map((material) => ({
-          label: material.name,
-          value: material.material_id as string,
-          deleted: material.deleted,
-        })),
-    [materials],
-  );
-
-  const rawOptions = isMaterialContext ? worksOptions : materialsOptions;
-  const selectableOptions = React.useMemo(
-    () => rawOptions.filter((option) => !option.deleted),
-    [rawOptions],
+  const getMaterialOption = React.useCallback(
+    (material: IMaterialsList) => ({
+      value: material.material_id ?? "",
+      label: material.name,
+      title: material.name,
+    }),
+    [],
   );
   const relationField = isMaterialContext ? "work" : "material";
   const relationTitle = isMaterialContext ? "Работа" : "Материал";
@@ -235,11 +224,11 @@ export const WorkMaterialRelationsTable = ({
       title: relationTitle,
       dataIndex: relationField,
       key: relationField,
-      render: (value: string) => {
+      render: (value: string, record: IWorkMaterialRelationsListColumn) => {
         if (relationField === "work") {
-          return worksMap[value]?.name ?? value;
+          return record.work_info?.name ?? value;
         }
-        return materialsMap[value]?.name ?? value;
+        return record.material_info?.name ?? value;
       },
     },
     {
@@ -280,7 +269,7 @@ export const WorkMaterialRelationsTable = ({
 
   return (
     <>
-      {canManage && (
+      {canCreate && (
         <Button
           onClick={openCreateModal}
           type="primary"
@@ -321,11 +310,42 @@ export const WorkMaterialRelationsTable = ({
               },
             ]}
           >
-            <Select
-              showSearch
-              filterOption={selectFilterHandler}
-              options={selectableOptions}
-            />
+            {isMaterialContext ? (
+              <AsyncSelect
+                queryKey={worksKeys.list()}
+                fetchPage={fetchWorksPage}
+                getOption={getWorkOption}
+                selectedOptions={
+                  editingRecord
+                    ? {
+                        value: editingRecord.work,
+                        label:
+                          editingRecord.work_info?.name ?? editingRecord.work,
+                      }
+                    : undefined
+                }
+                pageSize={100}
+                placeholder="Выберите работу"
+              />
+            ) : (
+              <AsyncSelect
+                queryKey={materialsKeys.list()}
+                fetchPage={fetchMaterialsPage}
+                getOption={getMaterialOption}
+                selectedOptions={
+                  editingRecord
+                    ? {
+                        value: editingRecord.material,
+                        label:
+                          editingRecord.material_info?.name ??
+                          editingRecord.material,
+                      }
+                    : undefined
+                }
+                pageSize={100}
+                placeholder="Выберите материал"
+              />
+            )}
           </Form.Item>
           <Form.Item
             label="Количество на 1 ед. работы"

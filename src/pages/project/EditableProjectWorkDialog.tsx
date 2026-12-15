@@ -5,8 +5,7 @@ import { Form, Input, InputNumber, Modal, Checkbox } from "antd";
 import type { IProjectWorksList } from "../../interfaces/projectWorks/IProjectWorksList";
 import { isMobile } from "../../utils/isMobile";
 import "./EditableProjectWorkDialog.less";
-import { WorkTreeSelect } from "../../components/WorkTreeSelect/WorkTreeSelect";
-import { useWorkTreeSelectData } from "../../hooks/useWorkTreeSelectData";
+import { LazyWorkTreeSelect } from "../../components/WorkTreeSelect/LazyWorkTreeSelect";
 import {
   useCreateProjectWorkMutation,
   useUpdateProjectWorkMutation,
@@ -29,7 +28,6 @@ export const EditableProjectWorkDialog: React.FC<
   const [form] = Form.useForm();
   const createProjectWorkMutation = useCreateProjectWorkMutation();
   const updateProjectWorkMutation = useUpdateProjectWorkMutation();
-  const { selectData } = useWorkTreeSelectData();
   const notificationApi = useContext(NotificationContext);
 
   useEffect(() => {
@@ -137,7 +135,11 @@ export const EditableProjectWorkDialog: React.FC<
           label="Работа"
           rules={[{ required: true, message: "Пожалуйста, выберите работу" }]}
         >
-          <WorkTreeSelect data={selectData} className="work-select" />
+          <LazyWorkTreeSelect
+            className="work-select"
+            active={visible}
+            selectedWork={initialValues?.work_info}
+          />
         </Form.Item>
 
         <Form.Item

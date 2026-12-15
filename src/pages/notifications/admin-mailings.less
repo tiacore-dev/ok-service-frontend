@@ -1,0 +1,113 @@
+.admin-mailings {
+  padding: 8px;
+  margin: 0;
+  min-height: calc(100vh - 108px);
+  background: #fff;
+
+  &__filters {
+    margin-bottom: 12px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+
+  &__search {
+    min-width: 240px;
+  }
+
+  &__recipient {
+    min-width: 250px;
+  }
+
+  &__dates {
+    min-width: 260px;
+  }
+
+  &__users-error {
+    margin-bottom: 12px;
+  }
+
+  &__loading {
+    display: flex;
+    justify-content: center;
+    padding: 48px 16px;
+  }
+
+  &__pagination {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: 12px;
+  }
+
+  &__row {
+    cursor: pointer;
+  }
+
+  &__row:hover > td {
+    background: #fff7f5 !important;
+  }
+
+  &__subject {
+    display: flex;
+    flex-direction: column;
+    min-width: 160px;
+    max-width: 500px;
+  }
+
+  @media (max-width: 768px) {
+    padding: 4px;
+
+    &__search,
+    &__recipient,
+    &__dates {
+      width: 100%;
+      min-width: 0;
+    }
+  }
+}
+
+.admin-mailing-detail {
+  padding: 0 16px 24px;
+  margin: 0;
+  min-height: calc(100vh - 108px);
+  background: #fff;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+
+  &__title,
+  &__recipients-title {
+    margin: 0;
+  }
+
+  &__summary {
+    margin: 0;
+  }
+
+  &__meta {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px 24px;
+    margin-top: 16px;
+  }
+
+  &__text {
+    white-space: pre-wrap;
+    margin: 16px 0 0 !important;
+  }
+
+  &__pagination {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: -4px;
+  }
+
+  @media (max-width: 768px) {
+    padding: 0 12px 20px;
+    gap: 12px;
+
+    &__meta {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+}

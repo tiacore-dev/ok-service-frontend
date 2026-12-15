@@ -62,7 +62,7 @@ const editableProjectSlice = createSlice({
 
     setPayrollPlan: (
       state: IEditableProjectState,
-      action: { payload: number | undefined },
+      action: { payload: number | null | undefined },
     ) => {
       state.payroll_plan = action.payload;
     },

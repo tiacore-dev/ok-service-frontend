@@ -1,7 +1,8 @@
-import { useMemo } from "react";
+import { useCallback, useMemo } from "react";
 import {
   useMutation,
   useQuery,
+  useQueries,
   useQueryClient,
   type UseMutationResult,
   type UseQueryOptions,
@@ -15,6 +16,9 @@ import {
   hardDeleteMaterial,
   updateMaterial,
   type EditableMaterialPayload,
+  type MaterialsListParams,
+  type MaterialsRequestParams,
+  type MaterialsListResponse,
 } from "../api/materials.api";
 import type { IMaterial } from "../interfaces/materials/IMaterial";
 import type { IMaterialsList } from "../interfaces/materials/IMaterialsList";
@@ -22,28 +26,86 @@ import { createQueryKeys } from "../queryKeys";
 
 export const materialsKeys = createQueryKeys("materials");
 
-type MaterialsQueryOptions<TData> = Omit<
-  UseQueryOptions<IMaterialsList[], Error, TData>,
-  "queryKey" | "queryFn"
->;
+export interface MaterialsQueryRequest {
+  params: MaterialsRequestParams;
+  enabled?: boolean;
+}
 
-export const useMaterialsQuery = <TData = IMaterialsList[]>(
-  options?: MaterialsQueryOptions<TData>,
-): UseQueryResult<TData, Error> =>
-  useQuery({
-    queryKey: materialsKeys.list(),
-    queryFn: fetchMaterials,
-    ...options,
+export const useMaterialsQuery = (requests: MaterialsQueryRequest[] = []) => {
+  const queryClient = useQueryClient();
+  const queries = useQueries({
+    queries: requests.map(({ params, enabled = true }) => ({
+      queryKey:
+        "unpaged" in params
+          ? materialsKeys.list({ unpaged: true })
+          : materialsKeys.list({ page: params }),
+      queryFn: () => fetchMaterials(params),
+      enabled,
+    })),
   });
+  const materials = useMemo(
+    () => queries.flatMap((query) => query.data?.materials ?? []),
+    [queries],
+  );
+  const materialsMap = useMemo(
+    () =>
+      materials.reduce<Record<string, IMaterialsList>>((result, material) => {
+        if (material.material_id) result[material.material_id] = material;
+        return result;
+      }, {}),
+    [materials],
+  );
+  const fetchPage = useCallback(
+    async ({
+      search,
+      offset,
+      limit,
+    }: {
+      search: string;
+      offset: number;
+      limit: number;
+    }) => {
+      const params: MaterialsListParams = {
+        name: search,
+        offset,
+        limit,
+        deleted: false,
+        sort_by: "name",
+        sort_order: "asc",
+      };
+      const response = await queryClient.fetchQuery<MaterialsListResponse>({
+        queryKey: materialsKeys.list({ page: params }),
+        queryFn: () => fetchMaterials(params),
+      });
+      return { items: response.materials, total: response.total };
+    },
+    [queryClient],
+  );
+  const firstError = queries.find((query) => query.isError)?.error ?? null;
+  const refetch = useCallback(
+    () => Promise.all(queries.map((query) => query.refetch())),
+    [queries],
+  );
 
-type MaterialQueryOptions<TData> = Omit<
-  UseQueryOptions<IMaterial, Error, TData>,
-  "queryKey" | "queryFn"
->;
+  return {
+    queries,
+    materials,
+    materialsMap,
+    fetchPage,
+    refetch,
+    isPending: queries.some((query) => query.isPending),
+    isFetching: queries.some((query) => query.isFetching),
+    isError: queries.some((query) => query.isError),
+    error: firstError,
+  };
+};
 
 export const useMaterialQuery = <TData = IMaterial>(
   materialId: string | undefined,
-  options?: MaterialQueryOptions<TData>,
+  options?: Omit<
+    UseQueryOptions<IMaterial, Error, TData>,
+    "queryKey" | "queryFn"
+  >,
 ): UseQueryResult<TData, Error> => {
   const enabled = Boolean(materialId) && (options?.enabled ?? true);
 
@@ -53,27 +115,6 @@ export const useMaterialQuery = <TData = IMaterial>(
     ...(options ?? {}),
     enabled,
   });
-};
-
-export const useMaterialsMap = (
-  options?: MaterialsQueryOptions<IMaterialsList[]>,
-): UseQueryResult<IMaterialsList[], Error> & {
-  materials: IMaterialsList[];
-  materialsMap: Record<string, IMaterial>;
-} => {
-  const query = useMaterialsQuery(options);
-  const materials = query.data ?? [];
-
-  const materialsMap = useMemo(() => {
-    return materials.reduce<Record<string, IMaterial>>((acc, material) => {
-      if (material.material_id) {
-        acc[material.material_id] = material;
-      }
-      return acc;
-    }, {});
-  }, [materials]);
-
-  return { ...query, materials, materialsMap };
 };
 
 export const useCreateMaterialMutation = (): UseMutationResult<
@@ -92,7 +133,7 @@ export const useCreateMaterialMutation = (): UseMutationResult<
 
 export interface UpdateMaterialVariables {
   materialId: string;
-  payload: EditableMaterialPayload;
+  payload: Partial<EditableMaterialPayload>;
 }
 
 export const useUpdateMaterialMutation = (): UseMutationResult<
@@ -104,12 +145,13 @@ export const useUpdateMaterialMutation = (): UseMutationResult<
   return useMutation({
     mutationFn: ({ materialId, payload }) =>
       updateMaterial(materialId, payload),
-    onSuccess: (_, variables) => {
-      queryClient.invalidateQueries({ queryKey: materialsKeys.list() });
-      queryClient.invalidateQueries({
-        queryKey: materialsKeys.detail(variables.materialId),
-      });
-    },
+    onSuccess: (_, variables) =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: materialsKeys.list() }),
+        queryClient.invalidateQueries({
+          queryKey: materialsKeys.detail(variables.materialId),
+        }),
+      ]),
   });
 };
 

@@ -1,0 +1,36 @@
+.allowances-page {
+  padding: 8px;
+
+  &__toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 12px;
+  }
+
+  &__search {
+    width: 320px;
+  }
+
+  &__alert {
+    margin-bottom: 12px;
+  }
+}
+
+@media (max-width: 768px) {
+  .allowances-page {
+    &__toolbar {
+      flex-direction: column;
+      align-items: stretch;
+    }
+
+    &__toolbar .ant-btn {
+      align-self: flex-end;
+    }
+
+    &__search {
+      width: 100%;
+    }
+  }
+}

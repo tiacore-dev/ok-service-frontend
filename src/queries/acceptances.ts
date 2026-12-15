@@ -15,7 +15,7 @@ import {
 } from "../api/acceptances.api";
 import type {
   EditableAcceptancePayload,
-  IWorkAcceptanceRelation,
+  EditableWorkAcceptanceRelationPayload,
   IWorkAcceptanceRelationBulkCreatePayload,
 } from "../interfaces/acceptances/IAcceptance";
 import { objectStatsKeys } from "./objectStats";
@@ -122,7 +122,7 @@ export const useUpdateAcceptanceRelationMutation = () => {
       payload,
     }: {
       id: string;
-      payload: Omit<IWorkAcceptanceRelation, "id">;
+      payload: EditableWorkAcceptanceRelationPayload;
     }) => updateAcceptanceRelation(id, payload),
     onSuccess: (_, variables) => {
       client.invalidateQueries({

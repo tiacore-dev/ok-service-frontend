@@ -89,11 +89,13 @@ export const shiftReportsDesktopColumns = (
       ),
     },
     {
-      title: "Сумма",
+      title: "Начислено",
       dataIndex: "summ",
       key: "summ",
       render: (_text: string, record: IShiftReportsListColumn) => (
-        <div>{record.shift_report_details_sum}</div>
+        <div>
+          {record.shift_report_payroll_sum ?? record.shift_report_details_sum}
+        </div>
       ),
     },
     {
