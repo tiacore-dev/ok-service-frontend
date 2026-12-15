@@ -120,6 +120,38 @@ export const useWorkQuery = <TData = IWork>(
   });
 };
 
+export const useWorksByIdsQuery = (workIds: string[]) => {
+  const uniqueWorkIds = useMemo(
+    () => Array.from(new Set(workIds.filter(Boolean))),
+    [workIds],
+  );
+  const queries = useQueries({
+    queries: uniqueWorkIds.map((workId) => ({
+      queryKey: worksKeys.detail(workId),
+      queryFn: () => fetchWork(workId),
+    })),
+  });
+  const works = useMemo(
+    () => queries.flatMap((query) => (query.data ? [query.data] : [])),
+    [queries],
+  );
+  const worksMap = useMemo(
+    () =>
+      works.reduce<Record<string, IWork>>((result, work) => {
+        if (work.work_id) result[work.work_id] = work;
+        return result;
+      }, {}),
+    [works],
+  );
+
+  return {
+    works,
+    worksMap,
+    isPending: queries.some((query) => query.isPending),
+    isError: queries.some((query) => query.isError),
+  };
+};
+
 export const useCreateWorkMutation = (): UseMutationResult<
   IWork,
   Error,

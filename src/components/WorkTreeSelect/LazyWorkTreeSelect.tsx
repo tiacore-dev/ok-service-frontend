@@ -16,7 +16,6 @@ import type { WorksListParams } from "../../api/works.api";
 import "./WorkTreeSelect.less";
 
 const PAGE_SIZE = 500;
-const MIN_SEARCH_LENGTH = 3;
 
 interface LazyWorkTreeNode {
   key: string;
@@ -227,6 +226,18 @@ const buildSearchNodes = (
   );
 };
 
+const findWorkNode = (
+  nodes: LazyWorkTreeNode[],
+  value: string,
+): LazyWorkTreeNode | undefined => {
+  for (const node of nodes) {
+    if (node.value === value && node.selectable) return node;
+    const child = findWorkNode(node.children ?? [], value);
+    if (child) return child;
+  }
+  return undefined;
+};
+
 export const LazyWorkTreeSelect = React.forwardRef<
   React.ElementRef<typeof TreeSelect>,
   LazyWorkTreeSelectProps
@@ -244,6 +255,8 @@ export const LazyWorkTreeSelect = React.forwardRef<
     ref,
   ) => {
     const [isOpen, setIsOpen] = React.useState(false);
+    const [cachedSelectedWork, setCachedSelectedWork] =
+      React.useState<ICatalogReference | null>(selectedWork ?? null);
     const [expandedKeys, setExpandedKeys] = React.useState<React.Key[]>([]);
     const [categoryPages, setCategoryPages] = React.useState<
       Record<string, number>
@@ -254,6 +267,14 @@ export const LazyWorkTreeSelect = React.forwardRef<
     const categoriesQuery = useWorkCategoriesQuery({
       enabled: active && isOpen,
     });
+
+    React.useEffect(() => {
+      if (selectedWork?.id === value) {
+        setCachedSelectedWork(selectedWork);
+      } else if (!value) {
+        setCachedSelectedWork(null);
+      }
+    }, [selectedWork, value]);
 
     React.useEffect(() => {
       const timer = window.setTimeout(
@@ -267,8 +288,7 @@ export const LazyWorkTreeSelect = React.forwardRef<
       setSearchPages(1);
     }, [debouncedSearch]);
 
-    const isSearching =
-      active && isOpen && debouncedSearch.length >= MIN_SEARCH_LENGTH;
+    const isSearching = active && isOpen && debouncedSearch.length > 0;
     const isSearchDebouncing = search.trim() !== debouncedSearch;
     const searchParams = React.useMemo<WorksListParams[]>(
       () =>
@@ -377,6 +397,12 @@ export const LazyWorkTreeSelect = React.forwardRef<
       searchPageQueries.some((query) => query.isPending || query.isFetching);
     const searchError = searchPageQueries.some((query) => query.isError);
     const categories = categoriesQuery.data ?? [];
+    const selectedWorkForTree =
+      selectedWork?.id === value
+        ? selectedWork
+        : cachedSelectedWork?.id === value
+          ? cachedSelectedWork
+          : null;
 
     const loadNextCategoryPage = React.useCallback((categoryId: string) => {
       setCategoryPages((current) => ({
@@ -403,7 +429,7 @@ export const LazyWorkTreeSelect = React.forwardRef<
       return buildCategoryNodes(
         categories,
         categoryResults,
-        selectedWork,
+        selectedWorkForTree,
         loadNextCategoryPage,
         retryCategory,
       );
@@ -413,7 +439,7 @@ export const LazyWorkTreeSelect = React.forwardRef<
       categories,
       search,
       categoryResults,
-      selectedWork,
+      selectedWorkForTree,
       loadNextCategoryPage,
       retryCategory,
     ]);
@@ -458,6 +484,24 @@ export const LazyWorkTreeSelect = React.forwardRef<
     const retrySearch = () => {
       searchPageQueries.forEach((query) => void query.refetch());
     };
+    const handleChange = (nextValue?: string) => {
+      if (!nextValue) {
+        setCachedSelectedWork(null);
+        onChange?.(undefined);
+        return;
+      }
+
+      const selectedNode = findWorkNode(treeData, nextValue);
+      if (typeof selectedNode?.title === "string") {
+        setCachedSelectedWork({
+          id: nextValue,
+          name: selectedNode.title,
+          measurement_unit: null,
+          category_path: [],
+        });
+      }
+      onChange?.(nextValue);
+    };
     const categoryRetryButton = categoriesQuery.isError ? (
       <div className="work-tree-select__state" role="alert">
         Не удалось загрузить категории.
@@ -490,10 +534,7 @@ export const LazyWorkTreeSelect = React.forwardRef<
         aria-busy={categoriesQuery.isFetching || searchLoading}
         popupClassName="work-tree-select__popup"
         notFoundContent={
-          search.trim().length > 0 &&
-          search.trim().length < MIN_SEARCH_LENGTH ? (
-            `Введите минимум ${MIN_SEARCH_LENGTH} символа для поиска`
-          ) : searchError ? (
+          searchError ? (
             "Не удалось загрузить работы"
           ) : searchLoading || categoriesQuery.isFetching ? (
             <Spin size="small" />
@@ -537,7 +578,7 @@ export const LazyWorkTreeSelect = React.forwardRef<
         onSearch={setSearch}
         onPopupScroll={handleSearchScroll}
         onTreeExpand={handleTreeExpand}
-        onChange={(nextValue) => onChange?.(nextValue ?? undefined)}
+        onChange={(nextValue) => handleChange(nextValue ?? undefined)}
       />
     );
   },
