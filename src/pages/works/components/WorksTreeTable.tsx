@@ -98,7 +98,11 @@ export const WorksTreeTable = ({
     keys: React.Key[];
   }>({ filterKey: "", keys: [] });
   const expandedKeys =
-    expansion.filterKey === filterKey ? expansion.keys : search ? [] : [];
+    expansion.filterKey === filterKey
+      ? expansion.keys
+      : !search && filters.categoryId
+        ? [`category-${filters.categoryId}`]
+        : [];
   const expandedCategoryIds = React.useMemo(
     () =>
       search
@@ -237,8 +241,8 @@ export const WorksTreeTable = ({
       nodes: ReturnType<typeof buildWorkCategoryTree>,
     ): WorksTreeRow[] =>
       nodes.flatMap((category) => {
-        if (categoryScope && !categoryScope.has(category.key)) return [];
         const nested = convert(category.children ?? []);
+        if (categoryScope && !categoryScope.has(category.key)) return nested;
         const pageResult = categoryPageResults.get(category.key);
         const workRows: WorksTreeRow[] = (pageResult?.works ?? [])
           .sort(compareNames)
